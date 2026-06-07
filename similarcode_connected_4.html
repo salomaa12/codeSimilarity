@@ -1,0 +1,2516 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SimilarCode — Analyse de similarité de code</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect x='8' y='14' width='44' height='56' rx='6' fill='%232d2660'/><rect x='30' y='22' width='44' height='56' rx='6' fill='white' opacity='.9'/><circle cx='38' cy='58' r='20' fill='white' stroke='%236C63FF' stroke-width='5'/><line x1='38' y1='46' x2='38' y2='70' stroke='%236C63FF' stroke-width='2' stroke-dasharray='3 2'/><line x1='52' y1='72' x2='64' y2='84' stroke='%236C63FF' stroke-width='7' stroke-linecap='round'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,700;12..96,800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --p50:#f0efff;--p100:#e0deff;--p200:#c2bcff;--p300:#a39bff;
+  --p400:#8579ff;--p500:#6C63FF;--p600:#5a52d5;--p700:#4841ab;
+  --p800:#363181;--p900:#241f57;--navy:#1a1740;
+  --green:#16a34a;--gbg:#dcfce7;--gtx:#14532d;
+  --orange:#ea580c;--obg:#ffedd5;--otx:#7c2d12;
+  --red:#dc2626;--rbg:#fee2e2;--rtx:#7f1d1d;
+  --bg:#f0effe;--card:#fff;--bdr:#ddd9ff;
+  --tx:#12103a;--tx2:#5b5780;--tx3:#a09dc0;
+  --sans:'Nunito',sans-serif;
+  --mono:'JetBrains Mono',monospace;
+}
+
+/* ══════════ RESET & BASE ══════════ */
+body{font-family:var(--sans);background:var(--bg);color:var(--tx);font-size:14px;line-height:1.5;min-height:100vh;display:flex;flex-direction:column}
+
+/* ══════════ TOP NAVBAR ══════════ */
+.navbar{
+  height:64px;background:var(--navy);display:grid;
+  grid-template-columns:auto 1fr auto;
+  align-items:center;
+  padding:0 32px;gap:0;flex-shrink:0;position:sticky;top:0;z-index:200;
+  border-bottom:1px solid rgba(255,255,255,0.06);
+  box-shadow:0 2px 20px rgba(18,16,58,0.25);
+}
+.navbar::before{
+  content:'';position:absolute;inset:0;
+  background:radial-gradient(ellipse at left center,rgba(108,99,255,0.2) 0%,transparent 55%);
+  pointer-events:none;
+}
+.nb-logo{display:flex;align-items:center;gap:12px;text-decoration:none;position:relative;flex-shrink:0}
+.nb-logo-icon{width:52px;height:52px;flex-shrink:0;display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 4px 14px rgba(108,99,255,0.65))}
+.nb-logo-text{display:flex;flex-direction:column;gap:2px}
+.nb-logo-name{font-size:20px;font-weight:900;letter-spacing:-.4px;line-height:1}
+.nb-logo-name .part1{color:#fff}
+.nb-logo-name .part2{color:var(--p300)}
+.nb-links{display:flex;align-items:center;gap:2px;justify-content:center;position:relative}
+.nl{display:flex;align-items:center;gap:7px;padding:8px 14px;cursor:pointer;color:rgba(255,255,255,0.45);font-size:13px;font-weight:500;border-radius:8px;transition:all .18s;user-select:none;border:none;background:none;font-family:var(--sans)}
+.nl:hover{background:rgba(255,255,255,0.06);color:rgba(255,255,255,.85)}
+.nl.act{background:rgba(108,99,255,0.22);color:#fff}
+.nl svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2;flex-shrink:0}
+.nl-badge{background:var(--p500);color:#fff;font-size:9px;font-weight:700;padding:2px 6px;border-radius:20px;margin-left:2px}
+.nb-right{display:flex;align-items:center;gap:10px;justify-content:flex-end;position:relative}
+.btn-nav-ghost{display:flex;align-items:center;gap:7px;padding:8px 16px;border-radius:8px;font-size:12.5px;font-weight:600;cursor:pointer;border:1px solid rgba(255,255,255,0.18);background:rgba(255,255,255,0.06);color:rgba(255,255,255,0.75);font-family:var(--sans);transition:all .18s}
+.btn-nav-ghost:hover{background:rgba(255,255,255,0.12);color:#fff}
+.btn-nav-ghost svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2}
+.btn-nav-primary{display:flex;align-items:center;gap:7px;padding:9px 18px;border-radius:9px;font-size:13px;font-weight:700;cursor:pointer;border:none;background:var(--p500);color:#fff;font-family:var(--sans);transition:all .18s;box-shadow:0 4px 14px rgba(108,99,255,.45)}
+.btn-nav-primary:hover{background:var(--p400);transform:translateY(-1px)}
+.btn-nav-primary svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2}
+
+/* ══════════ APP BODY ══════════ */
+.app-body{flex:1;overflow-y:auto;background:var(--bg);display:flex;flex-direction:column}
+#p-login.show,#p-reg.show{flex:1}
+#p-login,#p-reg{padding:0!important}
+#p-login .auth-wrap,#p-reg .auth-wrap{min-height:calc(100vh - 64px)}
+/* hide footer on auth pages */
+#p-login.show ~ footer, #p-reg.show ~ footer{display:none}
+
+/* ══════════ MAIN ══════════ */
+.main{width:100%;display:flex;flex-direction:column;flex:1}
+.pg{padding:32px 36px;display:none;animation:pgIn .25s ease}
+.pg.show{display:block}
+#p-home.show,#p-up.show,#p-load.show,#p-res.show,#p-pdf.show,#p-ds.show{max-width:1200px;margin:0 auto;width:100%}
+#p-login,#p-reg{padding:0!important}
+#p-login.show,#p-reg.show{display:flex;flex:1}
+@keyframes pgIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.pg-hdr{margin-bottom:24px}
+.pg-hdr h2{font-size:22px;font-weight:800;letter-spacing:-.4px}
+.pg-hdr p{font-size:13px;color:var(--tx2);margin-top:4px}
+
+/* ══════════ HOME HERO ══════════ */
+.home-hero{
+  position:relative;border-radius:20px;overflow:hidden;margin-bottom:28px;
+  background:var(--navy);
+  min-height:400px;display:flex;align-items:stretch;
+}
+.home-hero canvas{position:absolute;inset:0;z-index:0;pointer-events:none}
+/* Animated floating orbs */
+.hero-orb{position:absolute;border-radius:50%;pointer-events:none;filter:blur(60px);opacity:.35}
+.hero-orb1{width:320px;height:320px;background:var(--p500);top:-80px;left:-60px;animation:orbFloat1 8s ease-in-out infinite}
+.hero-orb2{width:220px;height:220px;background:#4f35d2;bottom:-60px;right:280px;animation:orbFloat2 11s ease-in-out infinite}
+.hero-orb3{width:160px;height:160px;background:#8b5cf6;top:40px;right:60px;animation:orbFloat3 7s ease-in-out infinite}
+@keyframes orbFloat1{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(30px,20px) scale(1.08)}}
+@keyframes orbFloat2{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(-20px,-30px) scale(1.12)}}
+@keyframes orbFloat3{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(15px,25px) scale(.9)}}
+/* Grid overlay */
+.hero-grid{position:absolute;inset:0;pointer-events:none;
+  background-image:linear-gradient(rgba(108,99,255,0.1) 1px,transparent 1px),linear-gradient(90deg,rgba(108,99,255,0.1) 1px,transparent 1px);
+  background-size:44px 44px;animation:gridShift 20s linear infinite}
+@keyframes gridShift{from{background-position:0 0}to{background-position:44px 44px}}
+/* Floating code particles */
+.hero-particles{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.hp{position:absolute;font-family:var(--mono);font-size:11px;color:rgba(163,155,255,0.22);animation:float linear infinite;white-space:nowrap}
+@keyframes float{0%{transform:translateY(100%) translateX(0);opacity:0}10%{opacity:1}90%{opacity:.6}100%{transform:translateY(-120%) translateX(20px);opacity:0}}
+/* Animated scan line */
+.hero-scan{position:absolute;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--p400),transparent);animation:scanLine 4s ease-in-out infinite;pointer-events:none;opacity:.5}
+@keyframes scanLine{0%{top:10%;opacity:0}20%{opacity:.6}80%{opacity:.6}100%{top:90%;opacity:0}}
+
+.hero-left{
+  flex:1;padding:52px 48px;position:relative;z-index:1;display:flex;flex-direction:column;justify-content:center;
+}
+.hero-eyebrow{
+  display:inline-flex;align-items:center;gap:8px;
+  background:rgba(108,99,255,0.25);border:1px solid rgba(108,99,255,0.4);
+  color:var(--p200);padding:5px 14px;border-radius:6px;
+  font-size:11px;font-weight:600;letter-spacing:.4px;text-transform:uppercase;
+  margin-bottom:20px;width:fit-content;
+}
+.hero-eyebrow::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--p300);animation:pulse 2s ease infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.home-hero h1{
+  font-size:38px;font-weight:800;color:#fff;letter-spacing:-.8px;line-height:1.15;margin-bottom:16px;
+}
+.home-hero h1 em{
+  font-style:normal;
+  background:linear-gradient(90deg,var(--p300),#c4bfff);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+}
+.home-hero p.hero-desc{
+  font-size:14px;color:rgba(255,255,255,0.58);line-height:1.8;max-width:460px;margin-bottom:28px;
+}
+.hero-btns{display:flex;gap:12px;flex-wrap:wrap}
+.hbtn{padding:12px 26px;border-radius:10px;font-size:13.5px;font-weight:700;cursor:pointer;border:none;font-family:var(--sans);transition:all .2s;letter-spacing:-.1px}
+.hbtn-primary{background:var(--p500);color:#fff;box-shadow:0 6px 20px rgba(108,99,255,.5)}
+.hbtn-primary:hover{background:var(--p400);transform:translateY(-2px)}
+.hbtn-outline{background:rgba(255,255,255,0.07);color:rgba(255,255,255,0.8);border:1px solid rgba(255,255,255,0.2)}
+.hbtn-outline:hover{background:rgba(255,255,255,0.13)}
+.hero-langs{display:flex;gap:0;margin-top:30px;padding-top:24px;border-top:1px solid rgba(255,255,255,0.09)}
+.hlang-item{display:flex;flex-direction:column;gap:3px;padding-right:28px;margin-right:28px;border-right:1px solid rgba(255,255,255,0.08)}
+.hlang-item:last-child{border-right:none}
+.hlang{font-size:16px;font-weight:700;font-family:var(--mono);color:var(--p200)}
+.hlang-s{font-size:10px;color:rgba(255,255,255,0.3);letter-spacing:.3px;text-transform:uppercase}
+
+/* Hero right panel */
+.hero-right{
+  width:320px;flex-shrink:0;position:relative;z-index:1;
+  display:flex;flex-direction:column;justify-content:center;align-items:center;
+  padding:32px 28px;border-left:1px solid rgba(255,255,255,0.07);
+  background:rgba(255,255,255,0.03);
+}
+.hero-code-card{
+  background:#0f0e23;border:1px solid rgba(108,99,255,0.25);border-radius:12px;
+  width:100%;overflow:hidden;font-family:var(--mono);
+}
+.hcc-hdr{
+  background:rgba(108,99,255,0.15);padding:9px 14px;
+  display:flex;align-items:center;gap:7px;border-bottom:1px solid rgba(108,99,255,0.2);
+}
+.hcc-dot{width:8px;height:8px;border-radius:50%}
+.hcc-title{font-size:10px;color:rgba(255,255,255,0.35);margin-left:4px;font-family:var(--mono)}
+.hcc-body{padding:14px;font-size:11px;line-height:1.8}
+.hcc-ln{color:#3d3b5c;margin-right:10px;user-select:none;font-size:10px}
+.hcc-kw{color:#a89dff}
+.hcc-fn{color:#79c0ff}
+.hcc-str{color:#a5d6a7}
+.hcc-cm{color:#3d3b5c}
+.hero-vs{
+  display:flex;align-items:center;gap:10px;margin:14px 0;width:100%;
+}
+.hero-vs-line{flex:1;height:1px;background:rgba(108,99,255,0.2)}
+.hero-vs-badge{
+  width:32px;height:32px;border-radius:50%;
+  background:rgba(108,99,255,0.25);border:1px solid rgba(108,99,255,0.4);
+  display:flex;align-items:center;justify-content:center;
+  font-size:10px;font-weight:800;color:var(--p200);flex-shrink:0;
+}
+
+/* ══════════ FEATURES ══════════ */
+.features-row{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:28px}
+.fc{background:var(--card);border:1px solid var(--bdr);border-radius:14px;padding:18px;transition:all .22s;position:relative;overflow:hidden}
+.fc:hover{box-shadow:0 8px 30px rgba(108,99,255,0.11);transform:translateY(-2px)}
+.fi{width:38px;height:38px;border-radius:10px;background:var(--p50);display:flex;align-items:center;justify-content:center;margin-bottom:13px}
+.fi svg{width:18px;height:18px;stroke:var(--p500);fill:none;stroke-width:2}
+.fc h4{font-size:13px;font-weight:700;margin-bottom:5px}
+.fc p{font-size:12px;color:var(--tx2);line-height:1.6}
+
+/* ══════════ BADGE ══════════ */
+.badge{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600}
+.bv{background:var(--p50);color:var(--p700)}
+.bg{background:var(--gbg);color:var(--gtx)}
+.bo{background:var(--obg);color:var(--otx)}
+.br{background:var(--rbg);color:var(--rtx)}
+.bgr{background:#f1f5f9;color:#475569}
+.lang-b{display:inline-flex;align-items:center;background:var(--p900);color:var(--p200);padding:2px 10px;border-radius:20px;font-size:10px;font-family:var(--mono);font-weight:500}
+
+/* ══════════ STEPPER ══════════ */
+.stepper{display:flex;align-items:center;margin-bottom:26px;background:var(--card);border:1px solid var(--bdr);border-radius:16px;padding:16px 24px}
+.sn{display:flex;flex-direction:column;align-items:center;gap:5px;flex:1}
+.sc{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;border:2px solid;transition:all .3s}
+.sc.done{background:var(--green);border-color:var(--green);color:#fff;box-shadow:0 0 0 4px rgba(22,163,74,0.12)}
+.sc.act{background:var(--p500);border-color:var(--p500);color:#fff;box-shadow:0 0 0 4px rgba(108,99,255,0.18)}
+.sc.pend{background:#fff;color:var(--tx3);border-color:var(--bdr)}
+.sl{font-size:11px;color:var(--tx3);font-weight:500;text-align:center;white-space:nowrap}
+.sl.act{color:var(--p500);font-weight:700}
+.sl.done{color:var(--green);font-weight:600}
+.sline{flex:1;height:2px;margin:0 6px;margin-bottom:18px;border-radius:2px;background:var(--bdr)}
+.sline.done{background:linear-gradient(90deg,var(--green),#4ade80)}
+
+/* ══════════ DROPZONE ══════════ */
+.dz{border:2px dashed var(--p300);border-radius:18px;padding:46px 24px;text-align:center;cursor:pointer;transition:all .22s;background:linear-gradient(160deg,var(--p50) 0%,#fff 100%);position:relative;overflow:hidden}
+.dz::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at center top,rgba(108,99,255,0.07) 0%,transparent 60%);pointer-events:none}
+.dz:hover{border-color:var(--p500);background:linear-gradient(160deg,var(--p100) 0%,var(--p50) 100%)}
+.dz-icon{width:54px;height:54px;border-radius:16px;background:linear-gradient(135deg,var(--p500),var(--p600));display:flex;align-items:center;justify-content:center;margin:0 auto 16px;box-shadow:0 8px 24px rgba(108,99,255,0.38)}
+.dz-icon svg{width:26px;height:26px;stroke:#fff;fill:none;stroke-width:1.8}
+.dz h3{font-size:15px;font-weight:800;color:var(--tx);margin-bottom:7px;letter-spacing:-.2px}
+.dz p{font-size:12.5px;color:var(--tx2);margin-bottom:18px;line-height:1.6}
+.btn-up{display:inline-flex;align-items:center;gap:8px;padding:11px 22px;background:var(--p500);color:#fff;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;border:none;font-family:var(--sans);box-shadow:0 4px 16px rgba(108,99,255,.38);transition:all .18s}
+.btn-up:hover{background:var(--p600);transform:translateY(-1px)}
+.btn-up svg{width:14px;height:14px;stroke:#fff;fill:none;stroke-width:2.2}
+.ext-tags{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:16px}
+.ext-tag{padding:3px 11px;background:#fff;border:1px solid var(--p200);border-radius:20px;font-size:10.5px;color:var(--p600);font-family:var(--mono);font-weight:500}
+
+/* ══════════ FILE LIST ══════════ */
+.fi-item{display:flex;align-items:center;gap:12px;padding:12px 16px;background:var(--card);border:1px solid var(--bdr);border-radius:12px;margin-bottom:8px;transition:all .18s;animation:slideIn .2s ease}
+@keyframes slideIn{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:translateX(0)}}
+.fi-item:hover{box-shadow:0 4px 14px rgba(108,99,255,0.1);border-color:var(--p200)}
+.fi-ico{width:36px;height:36px;border-radius:10px;background:var(--p50);display:flex;align-items:center;justify-content:center;flex-shrink:0;border:1px solid var(--p100)}
+.fi-ico svg{width:16px;height:16px;stroke:var(--p500);fill:none;stroke-width:2}
+.fi-info{flex:1;min-width:0}
+.fi-name{font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fi-meta{font-size:11px;color:var(--tx2);margin-top:2px;display:flex;align-items:center;gap:6px}
+.del-btn{width:28px;height:28px;border-radius:8px;border:none;background:transparent;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--tx3);transition:all .15s}
+.del-btn:hover{background:var(--rbg);color:var(--red)}
+.del-btn svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2}
+
+/* ══════════ UPLOAD INFO PANEL (redesigned) ══════════ */
+.upload-info-panel{background:var(--card);border:1px solid var(--bdr);border-radius:16px;overflow:hidden}
+.uip-header{background:linear-gradient(135deg,var(--navy),var(--p800));padding:16px 20px;display:flex;align-items:center;gap:10px}
+.uip-header svg{width:16px;height:16px;stroke:var(--p300);fill:none;stroke-width:2;flex-shrink:0}
+.uip-header span{font-size:13px;font-weight:700;color:#fff}
+.uip-body{padding:16px 20px;display:flex;flex-direction:column;gap:10px}
+.uip-rule{display:flex;align-items:flex-start;gap:12px;padding:11px 14px;background:var(--p50);border-radius:10px;border:1px solid var(--p100)}
+.uip-rule-num{width:22px;height:22px;border-radius:50%;background:var(--p500);color:#fff;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px}
+.uip-rule-text{font-size:12.5px;color:var(--tx2);line-height:1.6}
+.uip-rule-text strong{color:var(--p600);font-weight:700}
+
+/* ══════════ STATUS CARD ══════════ */
+.status-card{background:var(--card);border:1px solid var(--bdr);border-radius:14px;padding:16px}
+.status-row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #f5f4ff}
+.status-row:last-child{border-bottom:none}
+.status-key{font-size:12px;color:var(--tx2);font-weight:500}
+.status-val{font-size:13px;font-weight:700;color:var(--tx)}
+
+/* ══════════ VALIDATION ══════════ */
+.val-bar{display:flex;align-items:center;gap:10px;padding:12px 15px;border-radius:11px;margin-top:14px;font-size:12.5px;font-weight:500}
+.val-ok{background:var(--gbg);border:1px solid #86efac;color:var(--gtx)}
+.val-err{background:var(--rbg);border:1px solid #fca5a5;color:var(--rtx)}
+.val-bar svg{width:16px;height:16px;fill:none;stroke-width:2.2;flex-shrink:0}
+.val-ok svg{stroke:var(--green)}
+.val-err svg{stroke:var(--red)}
+
+/* ══════════ ALERTS ══════════ */
+.alert{padding:12px 15px;border-radius:10px;font-size:12.5px;margin-bottom:14px;display:flex;gap:9px;align-items:flex-start;font-weight:500}
+.al-e{background:var(--rbg);color:var(--rtx);border:1px solid #fca5a5}
+.al-s{background:var(--gbg);color:var(--gtx);border:1px solid #86efac}
+.al-i{background:var(--p50);color:var(--p700);border:1px solid var(--p200)}
+.alert svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2;flex-shrink:0;margin-top:1px}
+
+/* ══════════ ACTION BUTTONS ══════════ */
+.action-bar{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.btn-act{display:inline-flex;align-items:center;gap:8px;padding:10px 18px;border-radius:10px;font-size:12.5px;font-weight:700;cursor:pointer;border:none;font-family:var(--sans);transition:all .18s;letter-spacing:-.1px}
+.btn-bl{background:var(--p500);color:#fff;box-shadow:0 4px 14px rgba(108,99,255,.35)}
+.btn-bl:hover{background:var(--p600);transform:translateY(-1px)}
+.btn-ol{background:#fff;color:var(--tx);border:1.5px solid var(--bdr)}
+.btn-ol:hover{background:var(--p50);border-color:var(--p300);color:var(--p600)}
+.btn-act svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2}
+
+/* ══════════ EMPTY STATE ══════════ */
+.empty-st{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:44px 20px;color:var(--tx3);text-align:center;gap:10px}
+.empty-st svg{width:48px;height:48px;stroke:var(--p200);fill:none;stroke-width:1.5}
+.empty-st strong{font-size:13px;font-weight:700;color:var(--tx2)}
+.empty-st p{font-size:12px;line-height:1.6}
+
+/* ══════════ CARDS & GRIDS ══════════ */
+.card{background:var(--card);border:1px solid var(--bdr);border-radius:16px;padding:20px;box-shadow:0 1px 4px rgba(108,99,255,0.04)}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.g2-wide{display:grid;grid-template-columns:1.5fr 1fr;gap:20px}
+
+/* ══════════ FORMS ══════════ */
+.form-lbl{display:block;font-size:12px;font-weight:700;color:var(--tx2);margin-bottom:6px;letter-spacing:-.1px}
+.form-inp{width:100%;padding:11px 14px;border:1.5px solid var(--bdr);border-radius:10px;font-family:var(--sans);font-size:13px;color:var(--tx);background:#fff;transition:all .18s;outline:none;font-weight:500}
+.form-inp:focus{border-color:var(--p500);box-shadow:0 0 0 3px rgba(108,99,255,0.13)}
+.form-inp.err{border-color:var(--red);box-shadow:0 0 0 3px rgba(220,38,38,0.1)}
+.form-inp.ok{border-color:var(--green);box-shadow:0 0 0 3px rgba(22,163,74,0.1)}
+.form-err{font-size:11.5px;color:var(--red);margin-top:4px;font-weight:500}
+.form-ok{font-size:11.5px;color:var(--green);margin-top:4px;font-weight:500}
+.fg{margin-bottom:16px}
+
+/* ══════════ REGISTER / LOGIN ══════════ */
+.auth-wrap{
+  min-height:calc(100vh - 60px);
+  display:grid;grid-template-columns:1fr 1fr;
+  background:var(--navy);overflow:hidden;
+  border-radius:0;
+}
+/* LEFT PANEL */
+.auth-l{
+  position:relative;display:flex;flex-direction:column;justify-content:center;
+  padding:56px 52px;overflow:hidden;
+  background:linear-gradient(160deg,#0e0c2e 0%,#1e1358 45%,#2d1b6e 100%);
+}
+/* animated grid */
+.auth-l::before{
+  content:'';position:absolute;inset:0;
+  background-image:linear-gradient(rgba(108,99,255,0.09) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(108,99,255,0.09) 1px,transparent 1px);
+  background-size:38px 38px;
+  animation:authGrid 18s linear infinite;
+  pointer-events:none;
+}
+@keyframes authGrid{from{background-position:0 0}to{background-position:38px 38px}}
+/* floating orbs */
+.auth-orb{position:absolute;border-radius:50%;pointer-events:none;filter:blur(55px)}
+.auth-orb1{width:280px;height:280px;background:rgba(108,99,255,0.3);top:-80px;left:-60px;animation:aOrb1 9s ease-in-out infinite}
+.auth-orb2{width:200px;height:200px;background:rgba(75,45,180,0.35);bottom:-40px;right:-40px;animation:aOrb2 12s ease-in-out infinite}
+.auth-orb3{width:120px;height:120px;background:rgba(139,92,246,0.25);top:50%;left:60%;animation:aOrb3 7s ease-in-out infinite}
+@keyframes aOrb1{0%,100%{transform:translate(0,0)}50%{transform:translate(25px,30px)}}
+@keyframes aOrb2{0%,100%{transform:translate(0,0)}50%{transform:translate(-20px,-25px)}}
+@keyframes aOrb3{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(15px,-20px) scale(1.15)}}
+/* scan line */
+.auth-scan{position:absolute;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent 0%,var(--p400) 40%,var(--p300) 60%,transparent 100%);animation:authScan 5s ease-in-out infinite;pointer-events:none;opacity:.4}
+@keyframes authScan{0%{top:5%;opacity:0}15%{opacity:.5}85%{opacity:.5}100%{top:95%;opacity:0}}
+/* floating code tags */
+.auth-tag{
+  position:absolute;font-family:var(--mono);font-size:10px;
+  background:rgba(108,99,255,0.15);border:1px solid rgba(108,99,255,0.3);
+  color:var(--p200);padding:4px 10px;border-radius:6px;
+  pointer-events:none;animation:tagFloat linear infinite;opacity:0;
+}
+@keyframes tagFloat{0%{transform:translateY(20px);opacity:0}10%{opacity:.8}85%{opacity:.7}100%{transform:translateY(-320px);opacity:0}}
+.auth-l-content{position:relative;z-index:1}
+.auth-brand{display:flex;align-items:center;gap:12px;margin-bottom:40px}
+.auth-brand-icon{
+  width:48px;height:48px;flex-shrink:0;
+  background:rgba(108,99,255,0.2);border:1px solid rgba(108,99,255,0.4);
+  border-radius:14px;display:flex;align-items:center;justify-content:center;
+}
+.auth-brand-icon svg{width:28px;height:28px}
+.auth-brand-name{font-size:22px;font-weight:900;letter-spacing:-.4px}
+.auth-brand-name .p1{color:#fff}
+.auth-brand-name .p2{color:var(--p400)}
+.auth-headline{font-size:32px;font-weight:900;color:#fff;line-height:1.15;letter-spacing:-.7px;margin-bottom:14px}
+.auth-headline em{font-style:normal;background:linear-gradient(90deg,var(--p300),#d8d4ff);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.auth-sub{font-size:13.5px;color:rgba(255,255,255,0.5);line-height:1.8;margin-bottom:36px;max-width:360px}
+/* feature list */
+.auth-features{display:flex;flex-direction:column;gap:12px;margin-bottom:36px}
+.af{display:flex;align-items:center;gap:14px;padding:12px 16px;background:rgba(255,255,255,0.04);border:1px solid rgba(108,99,255,0.2);border-radius:12px;transition:all .2s}
+.af:hover{background:rgba(108,99,255,0.1);border-color:rgba(108,99,255,0.4)}
+.af-icon{width:32px;height:32px;border-radius:9px;background:rgba(108,99,255,0.25);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.af-icon svg{width:15px;height:15px;stroke:var(--p300);fill:none;stroke-width:2}
+.af-text{font-size:13px;color:rgba(255,255,255,0.7);font-weight:500}
+.af-text strong{color:rgba(255,255,255,.9);font-weight:700}
+/* stats row */
+.auth-stats{display:flex;gap:0;border-top:1px solid rgba(255,255,255,0.08);padding-top:28px}
+.as{flex:1;text-align:center;border-right:1px solid rgba(255,255,255,0.07)}
+.as:last-child{border-right:none}
+.as-n{font-size:24px;font-weight:900;color:var(--p300);letter-spacing:-1px}
+.as-l{font-size:10px;color:rgba(255,255,255,0.3);margin-top:3px;letter-spacing:.4px;text-transform:uppercase}
+/* code snippet card */
+.auth-code-preview{
+  background:#0f0e23;border:1px solid rgba(108,99,255,0.25);border-radius:14px;
+  overflow:hidden;margin-bottom:28px;font-family:var(--mono);font-size:11px;
+}
+.acp-hdr{background:rgba(255,255,255,0.04);padding:9px 14px;display:flex;align-items:center;gap:7px;border-bottom:1px solid rgba(108,99,255,0.15)}
+.acp-dot{width:8px;height:8px;border-radius:50%}
+.acp-title{font-size:10px;color:rgba(255,255,255,0.3);margin-left:4px}
+.acp-body{padding:12px 14px;line-height:1.9}
+.acp-ln{color:#3d3b5c;margin-right:10px;user-select:none;font-size:10px}
+.acp-kw{color:#a89dff}
+.acp-fn{color:#79c0ff}
+.acp-str{color:#a5d6a7}
+.acp-cm{color:#3d3b5c}
+/* typing cursor */
+.acp-cursor{display:inline-block;width:2px;height:12px;background:var(--p400);animation:blink .8s ease infinite;vertical-align:middle;margin-left:2px}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+
+/* RIGHT PANEL */
+.auth-r{
+  display:flex;align-items:center;justify-content:center;
+  padding:40px 44px;
+  background:linear-gradient(160deg,#faf9ff 0%,#fff 60%);
+  position:relative;overflow:hidden;
+  min-height:calc(100vh - 60px);
+}
+/* subtle bg decoration */
+.auth-r::before{
+  content:'';position:absolute;top:-100px;right:-100px;width:300px;height:300px;
+  border-radius:50%;background:radial-gradient(circle,var(--p50) 0%,transparent 70%);
+  pointer-events:none;
+}
+.auth-r::after{
+  content:'';position:absolute;bottom:-60px;left:-60px;width:200px;height:200px;
+  border-radius:50%;background:radial-gradient(circle,var(--p50) 0%,transparent 70%);
+  pointer-events:none;
+}
+.auth-form-box{width:100%;max-width:400px;position:relative;z-index:1}
+.auth-form-title{font-size:26px;font-weight:900;letter-spacing:-.5px;color:var(--tx);margin-bottom:4px}
+.auth-form-sub{font-size:13px;color:var(--tx2);margin-bottom:28px;line-height:1.6}
+/* divider */
+.auth-divider{display:flex;align-items:center;gap:12px;margin:18px 0}
+.auth-divider-line{flex:1;height:1px;background:var(--bdr)}
+.auth-divider span{font-size:11px;color:var(--tx3);font-weight:600;white-space:nowrap}
+/* password strength */
+.pw-strength{margin-top:8px;display:flex;gap:4px}
+.pws-bar{flex:1;height:3px;border-radius:10px;background:var(--bdr);transition:background .3s}
+.pws-bar.weak{background:var(--red)}
+.pws-bar.ok{background:var(--orange)}
+.pws-bar.strong{background:var(--green)}
+.pw-label{font-size:11px;margin-top:5px;font-weight:600}
+/* input with icon */
+.inp-wrap{position:relative}
+.inp-wrap .form-inp{padding-left:40px}
+.inp-icon{position:absolute;left:13px;top:50%;transform:translateY(-50%);width:16px;height:16px;stroke:var(--tx3);fill:none;stroke-width:2;pointer-events:none}
+/* submit btn */
+.auth-submit{
+  width:100%;padding:13px;border-radius:12px;font-size:14px;font-weight:800;
+  background:linear-gradient(135deg,var(--p500),var(--p600));color:#fff;
+  border:none;cursor:pointer;font-family:var(--sans);letter-spacing:-.1px;
+  box-shadow:0 6px 20px rgba(108,99,255,.4);transition:all .2s;
+  display:flex;align-items:center;justify-content:center;gap:10px;
+  position:relative;overflow:hidden;
+}
+.auth-submit::before{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,0.12),transparent);
+  transform:translateX(-100%);transition:transform .4s;
+}
+.auth-submit:hover::before{transform:translateX(100%)}
+.auth-submit:hover{transform:translateY(-2px);box-shadow:0 10px 28px rgba(108,99,255,.5)}
+.auth-submit svg{width:16px;height:16px;stroke:#fff;fill:none;stroke-width:2.2}
+/* link */
+.auth-link{font-size:13px;color:var(--tx2);text-align:center;margin-top:18px}
+.auth-link a{color:var(--p500);font-weight:700;cursor:pointer;text-decoration:none;border-bottom:1px dashed var(--p300)}
+.auth-link a:hover{color:var(--p600)}
+/* social buttons */
+.social-btn{
+  display:flex;align-items:center;justify-content:center;gap:10px;
+  width:100%;padding:11px;border-radius:10px;font-size:13px;font-weight:600;
+  border:1.5px solid var(--bdr);background:#fff;color:var(--tx);
+  cursor:pointer;font-family:var(--sans);transition:all .18s;margin-bottom:8px;
+}
+.social-btn:hover{border-color:var(--p300);background:var(--p50);color:var(--p600)}
+.social-btn svg{width:18px;height:18px}
+/* trust badges */
+.trust-row{display:flex;align-items:center;justify-content:center;gap:16px;margin-top:20px;padding-top:16px;border-top:1px solid var(--bdr)}
+.trust-item{display:flex;align-items:center;gap:5px;font-size:10.5px;color:var(--tx3);font-weight:500}
+.trust-item svg{width:13px;height:13px;stroke:var(--green);fill:none;stroke-width:2}
+/* fc-check already defined, keep */
+.fc-check{display:flex;align-items:center;gap:11px;margin-bottom:12px}
+.fc-dot{width:22px;height:22px;border-radius:50%;background:rgba(108,99,255,0.28);border:1px solid rgba(108,99,255,0.45);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.fc-dot svg{width:11px;height:11px;stroke:var(--p300);fill:none;stroke-width:2.5}
+
+
+/* ══════════ LOADING ══════════ */
+.ld-screen{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:68vh;gap:22px;text-align:center}
+.ld-ring{position:relative;width:96px;height:96px}
+.ld-ring-outer{position:absolute;inset:0;border-radius:50%;border:4px solid var(--p100);animation:spin .9s linear infinite;border-top-color:var(--p500)}
+.ld-ring-inner{position:absolute;inset:10px;border-radius:50%;border:3px solid var(--p200);animation:spin .6s linear infinite reverse;border-top-color:var(--p400)}
+.ld-center{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+.ld-center svg{width:26px;height:26px;stroke:var(--p500);fill:none;stroke-width:1.8}
+@keyframes spin{to{transform:rotate(360deg)}}
+.pb{height:8px;background:var(--p100);border-radius:20px;overflow:hidden}
+.pbf{height:100%;border-radius:20px;background:linear-gradient(90deg,var(--p400),var(--p500));transition:width .35s ease;position:relative;overflow:hidden}
+.pbf::after{content:'';position:absolute;top:0;left:-100%;right:0;bottom:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,0.3),transparent);animation:shimmer 1.5s ease infinite}
+@keyframes shimmer{to{left:100%}}
+.step-item{display:flex;align-items:center;gap:11px;font-size:12.5px;color:var(--tx2);padding:9px 14px;border-radius:10px;transition:all .3s;font-weight:500}
+.step-item.done{color:var(--green);background:var(--gbg)}
+.step-dot{width:20px;height:20px;border-radius:50%;background:var(--p50);border:1.5px solid var(--p200);display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .3s}
+.step-dot div{width:8px;height:8px;border-radius:50%;background:var(--p300);transition:all .3s}
+.step-item.done .step-dot{background:var(--gbg);border-color:#86efac}
+.step-item.done .step-dot div{background:var(--green)}
+
+/* ══════════ RESULT ══════════ */
+.score-ring{position:relative;width:130px;height:130px}
+.score-ring svg{width:130px;height:130px}
+.score-ring-lbl{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.score-n{font-size:30px;font-weight:900;letter-spacing:-1.5px;line-height:1}
+.score-l{font-size:10.5px;color:var(--tx2);margin-top:3px;font-weight:600;text-transform:uppercase;letter-spacing:.5px}
+.meta-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px}
+.meta-i{background:var(--p50);border-radius:10px;padding:12px 14px;border:1px solid var(--p100)}
+.meta-l{font-size:10.5px;color:var(--tx2);margin-bottom:3px;font-weight:600;text-transform:uppercase;letter-spacing:.4px}
+.meta-v{font-size:13px;font-weight:700;color:var(--tx)}
+.tab-bar{display:flex;gap:4px;background:var(--p50);border:1px solid var(--p100);border-radius:12px;padding:4px;margin-bottom:18px;width:fit-content}
+.tab{padding:8px 18px;border-radius:9px;font-size:12.5px;font-weight:600;cursor:pointer;border:none;background:transparent;color:var(--tx2);font-family:var(--sans);transition:all .18s}
+.tab.act{background:#fff;color:var(--p600);box-shadow:0 2px 8px rgba(108,99,255,0.14)}
+
+/* ══════════ CODE BLOCK ══════════ */
+.code-blk{background:#0f0e23;border-radius:12px;overflow:hidden;font-family:var(--mono);font-size:11.5px;border:1px solid rgba(108,99,255,0.18)}
+.code-hdr{background:rgba(255,255,255,0.04);padding:10px 16px;color:rgba(255,255,255,0.4);font-size:11px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(255,255,255,0.06)}
+.code-body{padding:14px;overflow-x:auto;max-height:240px;overflow-y:auto}
+.cl{display:flex;gap:12px;line-height:1.8}
+.ln{color:#3d3b5c;min-width:20px;text-align:right;flex-shrink:0;font-size:10.5px;user-select:none}
+.lc{color:#c8c4f0;white-space:pre}
+.hl{background:rgba(251,191,36,0.12);display:flex;gap:12px;line-height:1.8;margin:0 -14px;padding:0 14px}
+.hl .lc{color:#fde68a}
+.hl .ln{color:#f59e0b}
+.cmp-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+
+/* ══════════ PAIRS TABLE ══════════ */
+.pair-table{width:100%;border-collapse:collapse;font-size:12.5px}
+.pair-table th{font-size:10.5px;font-weight:700;color:var(--tx2);text-transform:uppercase;letter-spacing:.5px;padding:8px 14px;text-align:left;background:var(--p50);border-bottom:1px solid var(--bdr)}
+.pair-table th:first-child{border-radius:10px 0 0 0}
+.pair-table th:last-child{border-radius:0 10px 0 0}
+.pair-table td{padding:11px 14px;border-bottom:1px solid #f0effe;vertical-align:middle}
+.pair-table tr:last-child td{border-bottom:none}
+.pair-table tr:hover td{background:var(--p50)}
+.score-pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;padding:4px 12px;border-radius:20px}
+.sp-g{background:var(--gbg);color:var(--gtx)}
+.sp-o{background:var(--obg);color:var(--otx)}
+.sp-r{background:var(--rbg);color:var(--rtx)}
+.score-mini-bar{width:80px;height:5px;border-radius:10px;background:var(--p100);overflow:hidden}
+.score-mini-fill{height:100%;border-radius:10px}
+
+/* ══════════ DESIGN SYSTEM ══════════ */
+.ds-section{margin-bottom:32px}
+.ds-sec-title{font-size:11px;font-weight:800;color:var(--tx2);text-transform:uppercase;letter-spacing:.8px;margin-bottom:14px;padding-bottom:8px;border-bottom:1px solid var(--bdr)}
+.ds-score-row{display:flex;gap:32px;flex-wrap:wrap;align-items:center}
+.ds-score-item{display:flex;flex-direction:column;align-items:center;gap:10px}
+
+/* ══════════ MODAL ══════════ */
+.modal-ov{display:none;position:fixed;inset:0;background:rgba(18,16,58,0.6);backdrop-filter:blur(4px);z-index:999;align-items:center;justify-content:center;padding:20px}
+.modal-ov.show{display:flex}
+.modal-box{background:var(--card);border-radius:20px;width:580px;max-width:100%;max-height:90vh;overflow-y:auto;box-shadow:0 24px 64px rgba(18,16,58,0.3),0 0 0 1px rgba(108,99,255,0.12);animation:mIn .22s ease}
+@keyframes mIn{from{opacity:0;transform:scale(.94) translateY(10px)}to{opacity:1;transform:scale(1) translateY(0)}}
+.modal-hdr{padding:20px 24px;border-bottom:1px solid var(--bdr);display:flex;align-items:flex-start;justify-content:space-between;position:sticky;top:0;background:var(--card);z-index:1;border-radius:20px 20px 0 0}
+.modal-hdr h3{font-size:17px;font-weight:800;letter-spacing:-.3px}
+.modal-close{width:30px;height:30px;border-radius:8px;border:1px solid var(--bdr);background:#fff;cursor:pointer;font-size:13px;color:var(--tx2);transition:all .15s;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.modal-close:hover{background:var(--rbg);border-color:#fca5a5;color:var(--red)}
+.modal-body{padding:20px 24px}
+
+/* ══════════ PDF PAGE ══════════ */
+.pdf-card{background:var(--card);border:1px solid var(--bdr);border-radius:20px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:64px 40px;text-align:center;background:linear-gradient(160deg,var(--p50) 0%,#fff 100%)}
+.pdf-icon{width:80px;height:80px;border-radius:20px;background:linear-gradient(135deg,var(--p500),var(--p600));display:flex;align-items:center;justify-content:center;margin-bottom:22px;box-shadow:0 12px 32px rgba(108,99,255,0.38)}
+.pdf-icon svg{width:38px;height:38px;stroke:#fff;fill:none;stroke-width:1.8}
+.pdf-stats{display:flex;gap:32px;margin-top:28px;padding-top:24px;border-top:1px solid var(--bdr)}
+.pdf-stat{text-align:center}
+.pdf-stat-n{font-size:24px;font-weight:900;color:var(--p500);letter-spacing:-1px}
+.pdf-stat-l{font-size:11.5px;color:var(--tx2);font-weight:500;margin-top:2px}
+
+/* ══════════ SCROLLBAR ══════════ */
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--p200);border-radius:10px}
+::-webkit-scrollbar-thumb:hover{background:var(--p400)}
+
+/* ═══════════════════════════════════════════════════════════
+   ✦✦✦  PROFESSIONAL REFINEMENT LAYER  ✦✦✦
+   Pure styling polish — overrides only, no markup/content change.
+   Depth · glass · motion · type · accessibility · responsive
+   ═══════════════════════════════════════════════════════════ */
+
+:root{
+  /* Motion curves */
+  --ease:cubic-bezier(.4,0,.2,1);
+  --ease-out:cubic-bezier(.16,1,.3,1);
+  --ease-spring:cubic-bezier(.34,1.56,.64,1);
+  /* Elevation system */
+  --sh-1:0 1px 2px rgba(18,16,58,.05),0 1px 3px rgba(18,16,58,.05);
+  --sh-2:0 4px 8px -2px rgba(18,16,58,.06),0 2px 12px -4px rgba(108,99,255,.10);
+  --sh-3:0 16px 32px -10px rgba(18,16,58,.14),0 6px 16px -8px rgba(108,99,255,.18);
+  --sh-4:0 30px 60px -18px rgba(20,18,52,.32);
+  --sh-brand:0 10px 28px -6px rgba(108,99,255,.55);
+  --ring:0 0 0 3px rgba(108,99,255,.32);
+  /* Display typeface for headlines */
+  --display:'Bricolage Grotesque','Nunito',sans-serif;
+  /* Refined neutrals (cleaner borders, softer tertiary text) */
+  --bdr:#e7e4f7;
+  --tx3:#a8a4c8;
+}
+
+::selection{background:rgba(108,99,255,.22);color:var(--tx)}
+html{scroll-behavior:smooth}
+
+/* ── Atmospheric, layered background + film grain ── */
+body{
+  background:
+    radial-gradient(1100px 620px at 90% -10%, rgba(108,99,255,.12), transparent 58%),
+    radial-gradient(880px 520px at -8% 16%, rgba(124,111,255,.09), transparent 55%),
+    var(--bg);
+  background-attachment:fixed;
+}
+body::before{
+  content:'';position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.45;
+  mix-blend-mode:soft-light;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
+}
+.navbar,.app-body,footer{position:relative;z-index:1}
+
+/* ── Display typography ── */
+.home-hero h1,.auth-headline,.auth-form-title,.auth-form-box .auth-form-title,
+.pg-hdr h2,.score-n,.pdf-stat-n,.as-n{
+  font-family:var(--display);
+}
+.home-hero h1{letter-spacing:-1.4px}
+.pg-hdr h2{letter-spacing:-.6px}
+.auth-headline{letter-spacing:-1px}
+
+/* ── Frosted-glass navbar ── */
+.navbar{
+  background:linear-gradient(180deg,rgba(26,23,64,.90),rgba(19,16,48,.84));
+  -webkit-backdrop-filter:blur(18px) saturate(150%);
+  backdrop-filter:blur(18px) saturate(150%);
+  border-bottom:1px solid rgba(124,111,255,.18);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 10px 34px -16px rgba(8,6,26,.7);
+}
+.nl{transition:color .22s var(--ease),background .22s var(--ease),transform .22s var(--ease),box-shadow .22s var(--ease)}
+.nl:hover{transform:translateY(-1px)}
+.nl.act{box-shadow:inset 0 0 0 1px rgba(124,111,255,.45),0 6px 16px -6px rgba(108,99,255,.6)}
+
+/* ── Buttons: depth + gradient + tactile press ── */
+.btn-nav-primary,.hbtn-primary,.btn-bl,.btn-up{
+  background-image:linear-gradient(135deg,var(--p400) 0%,var(--p600) 100%);
+  background-color:var(--p500);
+}
+.auth-submit{background-image:linear-gradient(135deg,var(--p400),var(--p600))}
+.btn-nav-primary{box-shadow:0 6px 18px -4px rgba(108,99,255,.55)}
+.hbtn-primary{box-shadow:var(--sh-brand)}
+.btn-nav-primary,.btn-nav-ghost,.hbtn,.btn-act,.btn-up,.auth-submit,.social-btn,.tab,.nl{
+  transition:all .2s var(--ease);
+}
+.btn-nav-primary:active,.hbtn:active,.btn-act:active,.btn-up:active,.auth-submit:active,.social-btn:active{
+  transform:translateY(0) scale(.975);
+}
+.hbtn-primary:hover{box-shadow:0 12px 30px -6px rgba(108,99,255,.62)}
+
+/* ── Cards: real elevation + spring hover ── */
+.fc,.card,.status-card,.upload-info-panel{
+  box-shadow:var(--sh-2);
+  transition:transform .35s var(--ease-out),box-shadow .35s var(--ease-out),border-color .35s var(--ease-out);
+}
+.fc{border-radius:16px;position:relative}
+.fc:hover{transform:translateY(-5px);box-shadow:var(--sh-3);border-color:var(--p200)}
+.card:hover{box-shadow:var(--sh-3)}
+.fi,.fi svg{transition:transform .4s var(--ease-spring),background .35s var(--ease),stroke .35s var(--ease)}
+.fi{background:linear-gradient(135deg,var(--p50),#fff);box-shadow:inset 0 0 0 1px var(--p100),0 5px 12px -5px rgba(108,99,255,.3)}
+.fc:hover .fi{background:linear-gradient(135deg,var(--p500),var(--p600));transform:translateY(-2px) scale(1.06) rotate(-4deg);box-shadow:0 10px 20px -6px rgba(108,99,255,.55)}
+.fc:hover .fi svg{stroke:#fff}
+
+/* ── Hero: richer navy, inner ring, deep shadow ── */
+.home-hero{
+  background:linear-gradient(150deg,#15123a 0%,#1a1740 48%,#241a57 100%);
+  box-shadow:var(--sh-4),inset 0 0 0 1px rgba(124,111,255,.14);
+}
+.hero-eyebrow{-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.home-hero h1 em{filter:drop-shadow(0 2px 10px rgba(124,111,255,.4))}
+
+/* ── Code surfaces: deeper black, soft inner glow ── */
+.hero-code-card,.auth-code-preview,.code-blk{
+  box-shadow:0 10px 30px -14px rgba(0,0,0,.65),inset 0 0 0 1px rgba(124,111,255,.14);
+}
+
+/* ── Dropzone: lift + icon spring ── */
+.dz{transition:all .3s var(--ease-out)}
+.dz.dz-over{border-color:var(--p500);background:linear-gradient(160deg,var(--p100),var(--p50));transform:translateY(-2px);box-shadow:var(--sh-3)}
+.dz:hover{transform:translateY(-2px);box-shadow:var(--sh-3)}
+.dz-icon{transition:transform .45s var(--ease-spring),box-shadow .35s var(--ease)}
+.dz:hover .dz-icon{transform:translateY(-3px) scale(1.06)}
+
+/* ── Stepper: gentle breathing on active node ── */
+.sc.act{animation:scPulse 2.4s var(--ease) infinite}
+@keyframes scPulse{0%,100%{box-shadow:0 0 0 4px rgba(108,99,255,.18)}50%{box-shadow:0 0 0 8px rgba(108,99,255,.06)}}
+
+/* ── Score rings: soft glow ── */
+.score-ring svg{filter:drop-shadow(0 6px 14px rgba(108,99,255,.18))}
+
+/* ── Inputs: hover + refined focus ring ── */
+.form-inp{transition:border-color .2s var(--ease),box-shadow .2s var(--ease),background .2s var(--ease)}
+.form-inp:hover:not(:focus){border-color:var(--p300)}
+.form-inp:focus{box-shadow:var(--ring)}
+
+/* ── Table rows ── */
+.pair-table tbody tr{transition:background .16s var(--ease)}
+
+/* ── Modal: deeper blur + softer shadow ── */
+.modal-ov{background:rgba(18,16,58,.55);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.modal-box{box-shadow:var(--sh-4),0 0 0 1px rgba(124,111,255,.16)}
+
+/* ── Accessibility: visible keyboard focus ── */
+a:focus-visible,button:focus-visible,input:focus-visible,
+.nl:focus-visible,.tab:focus-visible,.hbtn:focus-visible,.btn-act:focus-visible{
+  outline:2px solid var(--p400);outline-offset:3px;border-radius:8px;
+}
+
+/* ═══════════ ORCHESTRATED PAGE-LOAD REVEAL ═══════════ */
+.pg.show{animation:pgIn .5s var(--ease-out)}
+@keyframes riseUp{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+.pg.show .hero-eyebrow{animation:riseUp .55s var(--ease-out) .04s backwards}
+.pg.show .home-hero h1{animation:riseUp .6s var(--ease-out) .10s backwards}
+.pg.show .hero-desc{animation:riseUp .6s var(--ease-out) .16s backwards}
+.pg.show .hero-btns{animation:riseUp .6s var(--ease-out) .22s backwards}
+.pg.show .hero-langs{animation:riseUp .6s var(--ease-out) .28s backwards}
+.pg.show .hero-right{animation:riseUp .7s var(--ease-out) .20s backwards}
+.pg.show .features-row .fc{animation:riseUp .6s var(--ease-out) backwards}
+.pg.show .features-row .fc:nth-child(1){animation-delay:.30s}
+.pg.show .features-row .fc:nth-child(2){animation-delay:.38s}
+.pg.show .features-row .fc:nth-child(3){animation-delay:.46s}
+.pg.show .features-row .fc:nth-child(4){animation-delay:.54s}
+
+/* ═══════════════════ RESPONSIVE ═══════════════════ */
+#p-login .auth-wrap,#p-reg .auth-wrap,.auth-wrap,.auth-r{min-height:calc(100vh - 64px)}
+
+@media (max-width:980px){
+  .navbar{padding:0 16px;gap:8px}
+  .nb-links{overflow-x:auto;scrollbar-width:none;justify-content:flex-start}
+  .nb-links::-webkit-scrollbar{display:none}
+  .nl{flex-shrink:0}
+}
+@media (max-width:860px){
+  .auth-wrap{grid-template-columns:1fr}
+  .auth-l{display:none}
+  .auth-r{padding:36px 24px}
+  .home-hero{flex-direction:column}
+  .hero-left{padding:40px 28px}
+  .hero-right{width:100%;border-left:none;border-top:1px solid rgba(255,255,255,.08)}
+  .features-row{grid-template-columns:repeat(2,1fr)}
+  .g2,.g2-wide{grid-template-columns:1fr}
+  .pg{padding:24px 18px}
+  #p-pdf [style*="grid-template-columns:1fr 1fr"]{grid-template-columns:1fr!important}
+  #p-pdf [style*="display:flex;align-items:center;gap:32px"]{flex-direction:column;align-items:flex-start!important;gap:22px!important}
+  footer>div:first-child{grid-template-columns:1fr 1fr!important;gap:30px!important}
+}
+@media (max-width:560px){
+  .navbar{padding:0 12px}
+  .nb-logo-name{font-size:18px}
+  .nl{padding:8px 10px;font-size:12px}
+  .features-row{grid-template-columns:1fr}
+  .home-hero h1{font-size:30px;letter-spacing:-1px}
+  .hero-left{padding:32px 22px}
+  .cmp-grid{grid-template-columns:1fr}
+  .meta-grid{grid-template-columns:1fr 1fr}
+  .stepper{padding:14px 10px}
+  .sl{font-size:9.5px}
+  .pg-hdr h2{font-size:19px}
+  [style*="grid-template-columns:repeat(4,1fr)"]{grid-template-columns:repeat(2,1fr)!important}
+  footer>div:first-child{grid-template-columns:1fr!important}
+  .pdf-stats{flex-wrap:wrap;gap:18px}
+  .modal-box{border-radius:16px}
+}
+
+/* ═══════════ RESPECT REDUCED MOTION ═══════════ */
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{
+    animation-duration:.001ms!important;animation-iteration-count:1!important;
+    transition-duration:.01ms!important;scroll-behavior:auto!important;
+  }
+  .hero-orb,.hero-grid,.hero-scan,.hero-particles,.auth-orb,.auth-scan,.auth-tag,.acp-cursor{
+    display:none!important;
+  }
+}
+
+</style>
+</head>
+<body>
+
+<!-- ══════════════════════════════
+     TOP NAVBAR
+══════════════════════════════ -->
+<nav class="navbar">
+  <a class="nb-logo" href="#" onclick="showP('home',null);return false;">
+    <div class="nb-logo-icon">
+      <svg width="72" height="72" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <!-- Glow behind -->
+        <circle cx="48" cy="62" r="28" fill="rgba(108,99,255,0.18)"/>
+        <!-- Dark document (back) -->
+        <rect x="6" y="12" width="54" height="70" rx="8" fill="#1e1b4b"/>
+        <rect x="6" y="12" width="54" height="70" rx="8" fill="url(#dgrad)"/>
+        <rect x="15" y="26" width="26" height="4" rx="2" fill="#7c6fff" opacity=".9"/>
+        <rect x="15" y="34" width="34" height="4" rx="2" fill="#7c6fff" opacity=".65"/>
+        <rect x="15" y="42" width="20" height="4" rx="2" fill="#7c6fff" opacity=".45"/>
+        <rect x="15" y="50" width="28" height="4" rx="2" fill="#7c6fff" opacity=".55"/>
+        <!-- White document (front) -->
+        <rect x="38" y="22" width="54" height="70" rx="8" fill="white"/>
+        <rect x="38" y="22" width="54" height="70" rx="8" fill="url(#wgrad)" opacity=".06"/>
+        <rect x="48" y="38" width="26" height="4" rx="2" fill="#c2bcff"/>
+        <rect x="48" y="46" width="32" height="4" rx="2" fill="#c2bcff" opacity=".7"/>
+        <rect x="48" y="54" width="18" height="4" rx="2" fill="#c2bcff" opacity=".5"/>
+        <rect x="48" y="62" width="24" height="4" rx="2" fill="#c2bcff" opacity=".6"/>
+        <!-- Magnifier shadow -->
+        <circle cx="46" cy="68" r="24" fill="rgba(108,99,255,0.15)"/>
+        <!-- Magnifier white fill -->
+        <circle cx="46" cy="68" r="22" fill="white"/>
+        <!-- Magnifier ring -->
+        <circle cx="46" cy="68" r="22" fill="none" stroke="#6C63FF" stroke-width="5.5"/>
+        <!-- Center dashed line -->
+        <line x1="46" y1="54" x2="46" y2="82" stroke="#a89dff" stroke-width="2.5" stroke-dasharray="4 3"/>
+        <!-- Inner code lines in magnifier -->
+        <rect x="36" y="64" width="20" height="3" rx="1.5" fill="#c2bcff" opacity=".7"/>
+        <rect x="36" y="70" width="14" height="3" rx="1.5" fill="#c2bcff" opacity=".45"/>
+        <!-- Handle -->
+        <line x1="62" y1="84" x2="76" y2="98" stroke="#6C63FF" stroke-width="8" stroke-linecap="round"/>
+        <line x1="62" y1="84" x2="76" y2="98" stroke="#a89dff" stroke-width="3" stroke-linecap="round" opacity=".4"/>
+        <!-- Curly braces -->
+        <text x="0" y="60" font-size="16" fill="#6C63FF" font-family="monospace" font-weight="bold" opacity=".55">{</text>
+        <text x="106" y="60" font-size="16" fill="#6C63FF" font-family="monospace" font-weight="bold" opacity=".55">}</text>
+        <defs>
+          <linearGradient id="dgrad" x1="6" y1="12" x2="60" y2="82" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stop-color="#2d2a70"/><stop offset="1" stop-color="#1a1740"/>
+          </linearGradient>
+          <linearGradient id="wgrad" x1="38" y1="22" x2="92" y2="92" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stop-color="#6C63FF"/><stop offset="1" stop-color="white"/>
+          </linearGradient>
+        </defs>
+      </svg>
+    </div>
+    <div class="nb-logo-text">
+      <div class="nb-logo-name"><span class="part1">Similar</span><span class="part2">Code</span></div>
+    </div>
+  </a>
+
+  <div class="nb-links">
+    <button class="nl act" id="nb-home" onclick="showP('home',this)">
+      <svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+      Accueil
+    </button>
+    <button class="nl" id="nb-up" onclick="showP('up',this)">
+      <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      Importer
+    </button>
+    <button class="nl" id="nb-load" onclick="showP('load',this)">
+      <svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+      Analyser
+    </button>
+    <button class="nl" id="nb-res" onclick="showP('res',this)">
+      <svg viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+      Résultats
+    </button>
+    <button class="nl" id="nb-pdf" onclick="showP('pdf',this)">
+      <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+      Rapport
+    </button>
+  </div>
+
+  <div class="nb-right">
+    <button class="btn-nav-primary" id="nb-login-btn" onclick="showP('reg',null)">
+      <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>
+      S'inscrire
+    </button>
+    <div id="nav-user-wrap" style="display:none;align-items:center;gap:10px;background:rgba(108,99,255,0.18);border:1px solid rgba(108,99,255,0.35);border-radius:9px;padding:7px 14px">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.7)" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+      <span id="nav-user-name" style="font-size:13px;font-weight:600;color:#fff"></span>
+      <button onclick="currentUser=null;updateNavUser();showP('login',null)" style="background:none;border:none;color:rgba(255,255,255,0.45);font-size:11px;cursor:pointer;padding:0;font-family:var(--sans)">Déconnexion</button>
+    </div>
+  </div>
+</nav>
+
+<!-- ══════════════════════════════
+     APP BODY (sidebar + main)
+══════════════════════════════ -->
+<div class="app-body">
+<!-- MAIN -->
+<main class="main">
+
+<!-- ─────────────────── ACCUEIL ─────────────────── -->
+<div class="pg show" id="p-home">
+
+  <!-- HERO -->
+  <div class="home-hero">
+    <!-- Animated background layers -->
+    <div class="hero-orb hero-orb1"></div>
+    <div class="hero-orb hero-orb2"></div>
+    <div class="hero-orb hero-orb3"></div>
+    <div class="hero-grid"></div>
+    <div class="hero-scan"></div>
+    <div class="hero-particles" id="hparticles"></div>
+    <div class="hero-left">
+      <div class="hero-eyebrow">
+        Analyse de similarité de code
+      </div>
+      <h1>Comparez vos fichiers<br>source avec <em>précision</em></h1>
+      <p class="hero-desc">
+        Importez vos fichiers de code dans le même langage et laissez SimilarCode analyser leur similarité structurelle par tokenisation avancée.
+      </p>
+      <div class="hero-btns">
+        <button class="hbtn hbtn-primary" onclick="showP('up',null)">Commencer l'analyse →</button>
+        <button class="hbtn hbtn-outline" onclick="showP('reg',null)">Créer un compte</button>
+      </div>
+      <div class="hero-langs">
+        <div class="hlang-item"><div class="hlang">.java</div><div class="hlang-s">Java</div></div>
+        <div class="hlang-item"><div class="hlang">.py</div><div class="hlang-s">Python</div></div>
+        <div class="hlang-item"><div class="hlang">.c</div><div class="hlang-s">C</div></div>
+        <div class="hlang-item"><div class="hlang">.cpp</div><div class="hlang-s">C++</div></div>
+        <div class="hlang-item" style="border-right:none;margin-right:0;padding-right:0"><div class="hlang">.cc</div><div class="hlang-s">C++</div></div>
+      </div>
+    </div>
+    <div class="hero-right">
+      <div style="font-size:10px;font-weight:700;color:rgba(255,255,255,0.25);letter-spacing:.8px;text-transform:uppercase;margin-bottom:12px;text-align:center">Exemple d'analyse</div>
+      <div class="hero-code-card">
+        <div class="hcc-hdr">
+          <div class="hcc-dot" style="background:#ff5f57"></div>
+          <div class="hcc-dot" style="background:#febc2e"></div>
+          <div class="hcc-dot" style="background:#28c840"></div>
+          <span class="hcc-title">Etudiant_A.java</span>
+        </div>
+        <div class="hcc-body">
+          <div><span class="hcc-ln">1</span><span class="hcc-cm">// Selection sort</span></div>
+          <div><span class="hcc-ln">2</span><span class="hcc-kw">void</span> <span class="hcc-fn">sort</span>(int[] arr) {</div>
+          <div><span class="hcc-ln">3</span>  <span class="hcc-kw">int</span> n = arr.length;</div>
+          <div><span class="hcc-ln">4</span>  <span class="hcc-kw">for</span>(int i=0;i&lt;n;i++){</div>
+          <div><span class="hcc-ln">5</span>    <span class="hcc-kw">int</span> t=arr[i];</div>
+          <div><span class="hcc-ln">6</span>  }</div>
+          <div><span class="hcc-ln">7</span>}</div>
+        </div>
+      </div>
+      <div class="hero-vs">
+        <div class="hero-vs-line"></div>
+        <div class="hero-vs-badge">VS</div>
+        <div class="hero-vs-line"></div>
+      </div>
+      <div class="hero-code-card">
+        <div class="hcc-hdr">
+          <div class="hcc-dot" style="background:#ff5f57"></div>
+          <div class="hcc-dot" style="background:#febc2e"></div>
+          <div class="hcc-dot" style="background:#28c840"></div>
+          <span class="hcc-title">Etudiant_B.java</span>
+        </div>
+        <div class="hcc-body">
+          <div><span class="hcc-ln">1</span><span class="hcc-cm">// Tri sélection</span></div>
+          <div><span class="hcc-ln">2</span><span class="hcc-kw">void</span> <span class="hcc-fn">selSort</span>(int[] tab) {</div>
+          <div><span class="hcc-ln">3</span>  <span class="hcc-kw">int</span> taille = tab.length;</div>
+          <div><span class="hcc-ln">4</span>  <span class="hcc-kw">for</span>(int i=0;i&lt;taille;i++){</div>
+          <div><span class="hcc-ln">5</span>    <span class="hcc-kw">int</span> tmp=tab[i];</div>
+          <div><span class="hcc-ln">6</span>  }</div>
+          <div><span class="hcc-ln">7</span>}</div>
+        </div>
+      </div>
+      <div style="margin-top:14px;width:100%;background:rgba(108,99,255,0.15);border:1px solid rgba(108,99,255,0.3);border-radius:10px;padding:10px 14px;text-align:center">
+        <div style="font-size:20px;font-weight:900;color:var(--p200)">73%</div>
+        <div style="font-size:10px;color:rgba(255,255,255,0.35);margin-top:2px;text-transform:uppercase;letter-spacing:.4px">Similarité détectée</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FEATURES -->
+  <div class="features-row">
+    <div class="fc">
+      <div class="fi"><svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div>
+      <h4>Sécurisé</h4>
+      <p>Vos fichiers ne sont jamais stockés. Traitement en mémoire uniquement.</p>
+    </div>
+    <div class="fc">
+      <div class="fi"><svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></div>
+      <h4>Ultra-rapide</h4>
+      <p>Analyse par tokenisation en moins de 3 secondes, peu importe la taille.</p>
+    </div>
+    <div class="fc">
+      <div class="fi"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></div>
+      <h4>Précis</h4>
+      <p>Détecte les similarités structurelles même après renommage de variables.</p>
+    </div>
+    <div class="fc">
+      <div class="fi"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg></div>
+      <h4>Multi-langages</h4>
+      <p>Java, Python, C, C++ et plus. Même langage requis par comparaison.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ─────────────────── LOGIN ─────────────────── -->
+<div class="pg" id="p-login">
+  <div class="auth-wrap">
+    <div class="auth-l">
+      <div class="auth-orb auth-orb1"></div>
+      <div class="auth-orb auth-orb2"></div>
+      <div class="auth-orb auth-orb3"></div>
+      <div class="auth-scan"></div>
+      <!-- floating code tags -->
+      <div class="auth-tag" style="left:8%;animation-duration:13s;animation-delay:0s">int[] arr</div>
+      <div class="auth-tag" style="left:55%;animation-duration:10s;animation-delay:2s">similarity()</div>
+      <div class="auth-tag" style="left:25%;animation-duration:15s;animation-delay:4s">tokenize()</div>
+      <div class="auth-tag" style="left:70%;animation-duration:11s;animation-delay:1s">if(match){}</div>
+      <div class="auth-tag" style="left:40%;animation-duration:14s;animation-delay:3s">return 73%</div>
+
+      <div class="auth-l-content">
+        <div class="auth-brand">
+          <div class="auth-brand-icon">
+            <svg width="28" height="28" viewBox="0 0 100 100" fill="none">
+              <rect x="8" y="14" width="44" height="56" rx="6" fill="#2d2660"/>
+              <rect x="14" y="26" width="22" height="3" rx="1.5" fill="#7c6fff" opacity=".8"/>
+              <rect x="14" y="33" width="28" height="3" rx="1.5" fill="#7c6fff" opacity=".5"/>
+              <rect x="30" y="22" width="44" height="56" rx="6" fill="white" opacity=".85"/>
+              <rect x="38" y="36" width="22" height="3" rx="1.5" fill="#c2bcff"/>
+              <rect x="38" y="43" width="16" height="3" rx="1.5" fill="#c2bcff" opacity=".6"/>
+              <circle cx="38" cy="58" r="20" fill="white" stroke="#6C63FF" stroke-width="5"/>
+              <line x1="38" y1="46" x2="38" y2="70" stroke="#6C63FF" stroke-width="2" stroke-dasharray="3 2"/>
+              <line x1="52" y1="72" x2="64" y2="84" stroke="#6C63FF" stroke-width="7" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <div class="auth-brand-name"><span class="p1">Similar</span><span class="p2">Code</span></div>
+        </div>
+
+        <div class="auth-headline">Bon retour<br>sur <em>SimilarCode</em></div>
+        <div class="auth-sub">Connectez-vous pour accéder à votre espace d'analyse et consulter vos rapports de similarité.</div>
+
+        <!-- animated code preview -->
+        <div class="auth-code-preview">
+          <div class="acp-hdr">
+            <div class="acp-dot" style="background:#ff5f57"></div>
+            <div class="acp-dot" style="background:#febc2e"></div>
+            <div class="acp-dot" style="background:#28c840"></div>
+            <span class="acp-title">analyse.java — résultat</span>
+          </div>
+          <div class="acp-body">
+            <div><span class="acp-ln">1</span><span class="acp-cm">// Similarité détectée</span></div>
+            <div><span class="acp-ln">2</span><span class="acp-kw">double</span> score = <span class="acp-fn">compare</span>(f1, f2);</div>
+            <div><span class="acp-ln">3</span><span class="acp-kw">if</span>(score &gt; <span style="color:#f97316">0.6</span>) {</div>
+            <div><span class="acp-ln">4</span>  <span class="acp-fn">alert</span>(<span class="acp-str">"Similarité élevée"</span>);</div>
+            <div><span class="acp-ln">5</span>} <span class="acp-kw">return</span> score;<span class="acp-cursor"></span></div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <div class="auth-r">
+      <div class="auth-form-box">
+        <div class="auth-form-title">Se connecter</div>
+        <div class="auth-form-sub">Entrez vos identifiants pour accéder à votre espace</div>
+
+        <div class="fg">
+          <label class="form-lbl">Adresse email</label>
+          <div class="inp-wrap">
+            <svg class="inp-icon" viewBox="0 0 24 24"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+            <input class="form-inp" type="email" id="le" placeholder="wissal@université.ma" style="padding-left:40px">
+          </div>
+        </div>
+        <div class="fg">
+          <label class="form-lbl" style="display:flex;justify-content:space-between"><span>Mot de passe</span><a style="color:var(--p500);font-size:11.5px;font-weight:600;cursor:pointer">Mot de passe oublié ?</a></label>
+          <div class="inp-wrap">
+            <svg class="inp-icon" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
+            <input class="form-inp" type="password" id="lp" placeholder="••••••••" style="padding-left:40px">
+          </div>
+        </div>
+        <div id="l-err" class="alert al-e" style="display:none"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg><span id="l-err-msg">Email ou mot de passe incorrect.</span></div>
+        <div id="l-ok" class="alert al-s" style="display:none"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>Connexion réussie ! Redirection...</div>
+
+        <button class="auth-submit" onclick="doLogin()" style="margin-bottom:14px">
+          <svg viewBox="0 0 24 24"><path d="M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+          Se connecter
+        </button>
+
+        <div class="trust-row">
+          <div class="trust-item"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>Données sécurisées</div>
+          <div class="trust-item"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>100% confidentiel</div>
+          <div class="trust-item"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>Gratuit</div>
+        </div>
+
+        <div class="auth-link">Pas encore inscrit ? <a onclick="showP('reg',null)">Créer un compte →</a></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ─────────────────── INSCRIPTION ─────────────────── -->
+<div class="pg" id="p-reg">
+  <div class="auth-wrap">
+    <div class="auth-l">
+      <div class="auth-orb auth-orb1"></div>
+      <div class="auth-orb auth-orb2"></div>
+      <div class="auth-orb auth-orb3"></div>
+      <div class="auth-scan"></div>
+      <div class="auth-tag" style="left:12%;animation-duration:12s;animation-delay:0s">class Student{}</div>
+      <div class="auth-tag" style="left:58%;animation-duration:9s;animation-delay:1.5s">.java</div>
+      <div class="auth-tag" style="left:30%;animation-duration:14s;animation-delay:3s">sort(arr)</div>
+      <div class="auth-tag" style="left:72%;animation-duration:11s;animation-delay:2s">detect()</div>
+      <div class="auth-tag" style="left:45%;animation-duration:16s;animation-delay:5s">report.pdf</div>
+
+      <div class="auth-l-content">
+        <div class="auth-brand">
+          <div class="auth-brand-icon">
+            <svg width="28" height="28" viewBox="0 0 100 100" fill="none">
+              <rect x="8" y="14" width="44" height="56" rx="6" fill="#2d2660"/>
+              <rect x="14" y="26" width="22" height="3" rx="1.5" fill="#7c6fff" opacity=".8"/>
+              <rect x="14" y="33" width="28" height="3" rx="1.5" fill="#7c6fff" opacity=".5"/>
+              <rect x="30" y="22" width="44" height="56" rx="6" fill="white" opacity=".85"/>
+              <rect x="38" y="36" width="22" height="3" rx="1.5" fill="#c2bcff"/>
+              <rect x="38" y="43" width="16" height="3" rx="1.5" fill="#c2bcff" opacity=".6"/>
+              <circle cx="38" cy="58" r="20" fill="white" stroke="#6C63FF" stroke-width="5"/>
+              <line x1="38" y1="46" x2="38" y2="70" stroke="#6C63FF" stroke-width="2" stroke-dasharray="3 2"/>
+              <line x1="52" y1="72" x2="64" y2="84" stroke="#6C63FF" stroke-width="7" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <div class="auth-brand-name"><span class="p1">Similar</span><span class="p2">Code</span></div>
+        </div>
+
+        <div class="auth-headline">Rejoignez<br><em>SimilarCode</em></div>
+        <div class="auth-sub">Créez votre compte enseignant et commencez à analyser la similarité entre les fichiers de vos étudiants.</div>
+
+        <div class="auth-features">
+          <div class="af">
+            <div class="af-icon"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></div>
+            <div class="af-text"><strong>2 à N fichiers</strong> importés simultanément</div>
+          </div>
+          <div class="af">
+            <div class="af-icon"><svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></div>
+            <div class="af-text">Analyse par <strong>tokenisation avancée</strong></div>
+          </div>
+          <div class="af">
+            <div class="af-icon"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></div>
+            <div class="af-text"><strong>Rapport PDF</strong> téléchargeable automatiquement</div>
+          </div>
+          <div class="af">
+            <div class="af-icon"><svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div>
+            <div class="af-text">Données <strong>100% confidentielles</strong></div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <div class="auth-r">
+      <div class="auth-form-box">
+        <div class="auth-form-title">Créer un compte</div>
+        <div class="auth-form-sub">Remplissez le formulaire pour rejoindre SimilarCode</div>
+
+        <div id="r-err" class="alert al-e" style="display:none"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>Cet email est déjà utilisé.</div>
+        <div id="r-ok" class="alert al-s" style="display:none"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>Compte créé avec succès ! Redirection...</div>
+
+        <div class="fg">
+          <label class="form-lbl">Nom complet</label>
+          <div class="inp-wrap">
+            <svg class="inp-icon" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            <input class="form-inp" type="text" placeholder="Salma El Madani" id="rn" style="padding-left:40px">
+          </div>
+        </div>
+        <div class="fg">
+          <label class="form-lbl">Adresse email</label>
+          <div class="inp-wrap">
+            <svg class="inp-icon" viewBox="0 0 24 24"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+            <input class="form-inp" type="email" placeholder="wissal@université.ma" id="re" style="padding-left:40px">
+          </div>
+          <div class="form-err" id="re-err" style="display:none">Format d'email invalide</div>
+        </div>
+        <div class="fg">
+          <label class="form-lbl">Mot de passe</label>
+          <div class="inp-wrap">
+            <svg class="inp-icon" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
+            <input class="form-inp" type="password" placeholder="Min. 8 caractères" id="rp" style="padding-left:40px" oninput="checkPw(this.value)">
+          </div>
+          <div class="pw-strength" id="pw-bars">
+            <div class="pws-bar" id="pb1"></div>
+            <div class="pws-bar" id="pb2"></div>
+            <div class="pws-bar" id="pb3"></div>
+            <div class="pws-bar" id="pb4"></div>
+          </div>
+          <div class="pw-label" id="pw-lbl" style="color:var(--tx3)"></div>
+        </div>
+        <div class="fg">
+          <label class="form-lbl">Confirmer le mot de passe</label>
+          <div class="inp-wrap">
+            <svg class="inp-icon" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
+            <input class="form-inp" type="password" placeholder="Répétez le mot de passe" id="rp2" style="padding-left:40px">
+          </div>
+          <div class="form-err" id="rp-err" style="display:none">Les mots de passe ne correspondent pas</div>
+        </div>
+
+        <button class="auth-submit" onclick="doReg()" style="margin-bottom:14px">
+          <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>
+          Créer mon compte
+        </button>
+
+        <div class="trust-row">
+          <div class="trust-item"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>Données sécurisées</div>
+          <div class="trust-item"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>100% gratuit</div>
+          <div class="trust-item"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>Sans engagement</div>
+        </div>
+
+        <div class="auth-link">Déjà inscrit ? <a onclick="showP('login',null)">Se connecter →</a></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ─────────────────── IMPORTATION ─────────────────── -->
+<div class="pg" id="p-up">
+  <div class="stepper">
+    <div class="sn"><div class="sc done">✓</div><div class="sl done">Inscription</div></div>
+    <div class="sline done"></div>
+    <div class="sn"><div class="sc act">2</div><div class="sl act">Importation</div></div>
+    <div class="sline"></div>
+    <div class="sn"><div class="sc pend">3</div><div class="sl">Analyse</div></div>
+    <div class="sline"></div>
+    <div class="sn"><div class="sc pend">4</div><div class="sl">Résultat</div></div>
+  </div>
+  <div class="pg-hdr">
+    <h2>Importer vos fichiers de code</h2>
+    <p>Ajoutez <strong style="color:var(--p600)">2 à N fichiers</strong> du <strong style="color:var(--p600)">même langage</strong> pour lancer l'analyse</p>
+  </div>
+  <div class="g2" style="align-items:start">
+    <div>
+      <div class="dz" onclick="document.getElementById('fileInput').click()"
+           ondragover="event.preventDefault();this.classList.add('dz-over')"
+           ondragleave="this.classList.remove('dz-over')"
+           ondrop="event.preventDefault();this.classList.remove('dz-over');handleFiles(event.dataTransfer.files)">
+        <input type="file" id="fileInput" multiple accept=".java,.py,.c,.cpp,.cc" hidden
+               onchange="handleFiles(this.files);this.value=''">
+        <div class="dz-icon"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></div>
+        <h3>Glissez-déposez vos fichiers ici</h3>
+        <p>ou cliquez pour parcourir vos fichiers depuis votre ordinateur</p>
+        <button class="btn-up" onclick="event.stopPropagation();document.getElementById('fileInput').click()"><svg viewBox="0 0 24 24"><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>Parcourir les fichiers</button>
+        <div class="ext-tags">
+          <span class="ext-tag">.java</span><span class="ext-tag">.py</span><span class="ext-tag">.c</span><span class="ext-tag">.cpp</span><span class="ext-tag">.cc</span>
+        </div>
+      </div>
+      <div style="margin-top:14px">
+        <div id="f-empty" class="empty-st">
+          <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          <strong>Aucun fichier importé</strong>
+          <p>Minimum 2 fichiers requis pour l'analyse.<br>Cliquez sur la zone ci-dessus pour ajouter.</p>
+        </div>
+        <div id="f-list"></div>
+        <div id="f-val"></div>
+        <div id="f-act" style="display:none" class="action-bar">
+          <button class="btn-act btn-bl" onclick="showP('load',null)"><svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>Lancer l'analyse</button>
+          <button class="btn-act btn-ol" onclick="resetF()"><svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a1 1 0 011-1h4a1 1 0 011 1v2"/></svg>Réinitialiser</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- INFO PANEL redesigned -->
+    <div style="display:flex;flex-direction:column;gap:14px">
+      <div class="upload-info-panel">
+        <div class="uip-header">
+          <svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
+          <span>Règles d'importation</span>
+        </div>
+        <div class="uip-body">
+          <div class="uip-rule">
+            <div class="uip-rule-num">1</div>
+            <div class="uip-rule-text">L'analyse accepte de <strong>2 à N fichiers</strong> simultanément</div>
+          </div>
+          <div class="uip-rule">
+            <div class="uip-rule-num">2</div>
+            <div class="uip-rule-text">Tous les fichiers doivent être du <strong>même langage</strong></div>
+          </div>
+          <div class="uip-rule">
+            <div class="uip-rule-num">3</div>
+            <div class="uip-rule-text">Le langage est détecté <strong>uniquement par extension</strong></div>
+          </div>
+          <div class="uip-rule">
+            <div class="uip-rule-num">4</div>
+            <div class="uip-rule-text">Extensions supportées : <strong>.java, .py, .c, .cpp, .cc</strong></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="status-card">
+        <div style="font-size:10.5px;font-weight:800;color:var(--tx2);margin-bottom:12px;letter-spacing:.6px;text-transform:uppercase">État des fichiers</div>
+        <div class="status-row"><span class="status-key">Fichiers importés</span><span class="status-val" id="f-count" style="color:var(--p500);font-size:20px;font-weight:900">0</span></div>
+        <div class="status-row"><span class="status-key">Minimum requis</span><span class="status-val">2 fichiers</span></div>
+        <div class="status-row"><span class="status-key">Statut</span><span id="f-status" class="badge bgr">En attente</span></div>
+        <div class="status-row"><span class="status-key">Langue détectée</span><span id="f-lang-none" style="font-size:12px;color:var(--tx3);font-weight:500">—</span><span id="f-lang" class="badge bv" style="display:none">—</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ─────────────────── ANALYSE ─────────────────── -->
+<div class="pg" id="p-load">
+  <div class="stepper">
+    <div class="sn"><div class="sc done">✓</div><div class="sl done">Inscription</div></div>
+    <div class="sline done"></div>
+    <div class="sn"><div class="sc done">✓</div><div class="sl done">Importation</div></div>
+    <div class="sline done"></div>
+    <div class="sn"><div class="sc act">3</div><div class="sl act">Analyse</div></div>
+    <div class="sline"></div>
+    <div class="sn"><div class="sc pend">4</div><div class="sl">Résultat</div></div>
+  </div>
+
+  <!-- Centered loading area -->
+  <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:58vh;gap:28px;text-align:center">
+
+    <!-- Double spinner -->
+    <div class="ld-ring">
+      <div class="ld-ring-outer"></div>
+      <div class="ld-ring-inner"></div>
+      <div class="ld-center">
+        <svg viewBox="0 0 24 24" fill="none" stroke="var(--p500)" stroke-width="1.8" stroke-linecap="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+      </div>
+    </div>
+
+    <!-- Title + subtitle -->
+    <div>
+      <h3 style="font-size:24px;font-weight:900;letter-spacing:-.5px;margin-bottom:8px;color:var(--tx)">Analyse en cours…</h3>
+      <p style="font-size:13px;color:var(--tx2);max-width:380px;line-height:1.8;margin:0 auto">Tokenisation + calcul cosinus & Jaccard sur <strong style="color:var(--tx)">3 fichiers Java</strong></p>
+    </div>
+
+    <!-- Progress bar -->
+    <div style="width:360px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <span style="font-size:12.5px;color:var(--tx2);font-weight:600" id="ld-substep">Initialisation...</span>
+        <span style="font-size:14px;font-weight:900;color:var(--p500);font-family:var(--mono)" id="ld-pct">0%</span>
+      </div>
+      <div style="height:10px;background:var(--p50);border-radius:20px;overflow:hidden;border:1px solid var(--p100)">
+        <div id="ld-bar" style="width:0%;height:100%;border-radius:20px;background:linear-gradient(90deg,var(--p400),var(--p500));transition:width .35s ease;position:relative;overflow:hidden">
+          <div style="position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,0.3),transparent);animation:shimmer 1.5s ease infinite"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4 step items -->
+    <div style="display:flex;flex-direction:column;gap:10px;width:360px">
+      <div id="st1" style="display:flex;align-items:center;gap:12px;padding:11px 16px;background:var(--card);border:1px solid var(--bdr);border-radius:12px;transition:all .3s">
+        <div id="st1-ic" style="width:28px;height:28px;border-radius:50%;border:2px solid var(--bdr);background:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .3s"><div style="width:8px;height:8px;border-radius:50%;background:var(--p200)"></div></div>
+        <span style="font-size:13px;font-weight:600;color:var(--tx);flex:1">Tokenisation des fichiers</span>
+        <span id="st1-dur" style="font-size:11px;color:var(--tx3);font-weight:600"></span>
+      </div>
+      <div id="st2" style="display:flex;align-items:center;gap:12px;padding:11px 16px;background:var(--card);border:1px solid var(--bdr);border-radius:12px;transition:all .3s">
+        <div id="st2-ic" style="width:28px;height:28px;border-radius:50%;border:2px solid var(--bdr);background:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .3s"><div style="width:8px;height:8px;border-radius:50%;background:var(--p200)"></div></div>
+        <span style="font-size:13px;font-weight:600;color:var(--tx);flex:1">Calcul cosinus & Jaccard</span>
+        <span id="st2-dur" style="font-size:11px;color:var(--tx3);font-weight:600"></span>
+      </div>
+      <div id="st3" style="display:flex;align-items:center;gap:12px;padding:11px 16px;background:var(--card);border:1px solid var(--bdr);border-radius:12px;transition:all .3s">
+        <div id="st3-ic" style="width:28px;height:28px;border-radius:50%;border:2px solid var(--bdr);background:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .3s"><div style="width:8px;height:8px;border-radius:50%;background:var(--p200)"></div></div>
+        <span style="font-size:13px;font-weight:600;color:var(--tx);flex:1">Détection des lignes similaires</span>
+        <span id="st3-dur" style="font-size:11px;color:var(--tx3);font-weight:600"></span>
+      </div>
+      <div id="st4" style="display:flex;align-items:center;gap:12px;padding:11px 16px;background:var(--card);border:1px solid var(--bdr);border-radius:12px;transition:all .3s">
+        <div id="st4-ic" style="width:28px;height:28px;border-radius:50%;border:2px solid var(--bdr);background:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .3s"><div style="width:8px;height:8px;border-radius:50%;background:var(--p200)"></div></div>
+        <span style="font-size:13px;font-weight:600;color:var(--tx);flex:1">Génération du rapport PDF</span>
+        <span id="st4-dur" style="font-size:11px;color:var(--tx3);font-weight:600"></span>
+      </div>
+    </div>
+
+    <!-- CTA -->
+    <button id="ld-cta" onclick="showP('res',null)" disabled
+      style="padding:13px 36px;border-radius:12px;background:linear-gradient(135deg,var(--p500),var(--p600));color:#fff;border:none;font-family:var(--sans);font-size:14px;font-weight:800;cursor:not-allowed;opacity:.35;box-shadow:0 6px 20px rgba(108,99,255,0.3);transition:all .3s;display:inline-flex;align-items:center;gap:10px;letter-spacing:-.1px">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+      Voir les résultats
+    </button>
+  </div>
+</div>
+
+
+<!-- ─────────────────── RÉSULTATS ─────────────────── -->
+<div class="pg" id="p-res">
+  <div class="stepper">
+    <div class="sn"><div class="sc done">✓</div><div class="sl done">Inscription</div></div>
+    <div class="sline done"></div>
+    <div class="sn"><div class="sc done">✓</div><div class="sl done">Importation</div></div>
+    <div class="sline done"></div>
+    <div class="sn"><div class="sc done">✓</div><div class="sl done">Analyse</div></div>
+    <div class="sline done"></div>
+    <div class="sn"><div class="sc act">4</div><div class="sl act">Résultat</div></div>
+  </div>
+  <div class="pg-hdr">
+    <h2>Résultat de l'analyse</h2>
+    <p>Analyse effectuée le <strong>23 Janvier 2024</strong> · <span class="lang-b">Java</span> · 3 fichiers · 3 paires comparées</p>
+  </div>
+  <div class="g2-wide" style="margin-bottom:22px;align-items:stretch">
+    <div class="card" style="display:flex;align-items:center;gap:24px">
+      <div>
+        <div class="score-ring">
+          <svg viewBox="0 0 130 130">
+            <circle cx="65" cy="65" r="54" fill="none" stroke="var(--p100)" stroke-width="10"/>
+            <circle cx="65" cy="65" r="54" fill="none" stroke="var(--orange)" stroke-width="10" stroke-linecap="round" stroke-dasharray="339" stroke-dashoffset="91" transform="rotate(-90 65 65)" style="transition:stroke-dashoffset 1.2s ease"/>
+          </svg>
+          <div class="score-ring-lbl"><div class="score-n" style="color:var(--orange)">73%</div><div class="score-l">Similarité</div></div>
+        </div>
+      </div>
+      <div style="flex:1">
+        <span class="badge bo" style="padding:6px 14px;font-size:12px;margin-bottom:12px">⚠ Similitude élevée</span>
+        <div style="font-size:13px;color:var(--tx2);line-height:1.8;margin-bottom:14px">Score calculé sur la paire la plus similaire.<br>Seuil d'alerte : <strong style="color:var(--tx)">≥ 60%</strong></div>
+        <div class="action-bar">
+          <button class="btn-act btn-ol" onclick="openModal()"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>Voir détails</button>
+          <button class="btn-act btn-bl" onclick="telechargerPDF()"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Télécharger PDF</button>
+          <button class="btn-act btn-ol" onclick="showP('up',null)">Nouvelle analyse</button>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div style="font-size:10.5px;font-weight:800;color:var(--tx2);margin-bottom:14px;letter-spacing:.6px;text-transform:uppercase">Résumé</div>
+      <div class="meta-grid">
+        <div class="meta-i"><div class="meta-l">Fichier 1</div><div class="meta-v" style="font-size:12px">Etudiant_A.java</div></div>
+        <div class="meta-i"><div class="meta-l">Fichier 2</div><div class="meta-v" style="font-size:12px">Etudiant_B.java</div></div>
+        <div class="meta-i"><div class="meta-l">Fichier 3</div><div class="meta-v" style="font-size:12px">Etudiant_C.java</div></div>
+        <div class="meta-i"><div class="meta-l">Langage</div><div class="meta-v"><span class="lang-b">Java</span></div></div>
+        <div class="meta-i"><div class="meta-l">Lignes sim.</div><div class="meta-v">24 lignes</div></div>
+        <div class="meta-i"><div class="meta-l">Date</div><div class="meta-v" style="font-size:12px">23/01/2024</div></div>
+      </div>
+    </div>
+  </div>
+  <div class="card" style="margin-bottom:22px;padding:0;overflow:hidden">
+    <div style="padding:16px 20px;border-bottom:1px solid var(--bdr);display:flex;align-items:center;justify-content:space-between">
+      <div><div style="font-size:14px;font-weight:800;letter-spacing:-.2px">Paires comparées</div><div style="font-size:12px;color:var(--tx2);margin-top:2px">3 paires générées automatiquement</div></div>
+      <button class="btn-act btn-ol" style="font-size:12px;padding:7px 14px" onclick="openModal()">Voir détails →</button>
+    </div>
+    <table class="pair-table">
+      <thead><tr><th>Paire</th><th>Fichier 1</th><th>Fichier 2</th><th>Score</th><th>Barre</th><th>Verdict</th></tr></thead>
+      <tbody>
+        <tr><td style="font-weight:700;color:var(--tx2)">#1</td><td><span style="font-family:var(--mono);font-size:12px">Etudiant_A.java</span></td><td><span style="font-family:var(--mono);font-size:12px">Etudiant_B.java</span></td><td><span class="score-pill sp-o">73%</span></td><td><div class="score-mini-bar"><div class="score-mini-fill" style="width:73%;background:var(--orange)"></div></div></td><td><span class="badge bo">À vérifier</span></td></tr>
+        <tr><td style="font-weight:700;color:var(--tx2)">#2</td><td><span style="font-family:var(--mono);font-size:12px">Etudiant_A.java</span></td><td><span style="font-family:var(--mono);font-size:12px">Etudiant_C.java</span></td><td><span class="score-pill sp-g">32%</span></td><td><div class="score-mini-bar"><div class="score-mini-fill" style="width:32%;background:var(--green)"></div></div></td><td><span class="badge bg">Acceptable</span></td></tr>
+        <tr><td style="font-weight:700;color:var(--tx2)">#3</td><td><span style="font-family:var(--mono);font-size:12px">Etudiant_B.java</span></td><td><span style="font-family:var(--mono);font-size:12px">Etudiant_C.java</span></td><td><span class="score-pill sp-g">28%</span></td><td><div class="score-mini-bar"><div class="score-mini-fill" style="width:28%;background:var(--green)"></div></div></td><td><span class="badge bg">Acceptable</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="tab-bar">
+    <button class="tab act" onclick="swTab('prev',this)">Lignes similaires</button>
+    <button class="tab" onclick="swTab('cmp',this)">Comparaison côte à côte</button>
+  </div>
+  <div id="t-prev">
+    <div style="font-size:12.5px;color:var(--tx2);margin-bottom:12px">24 lignes similaires entre <strong style="color:var(--tx)">Etudiant_A.java</strong> et <strong style="color:var(--tx)">Etudiant_B.java</strong></div>
+    <div class="code-blk">
+      <div class="code-hdr"><span>Etudiant_A.java — lignes surlignées = similaires</span><span class="badge bo" style="font-size:10px">73%</span></div>
+      <div class="code-body">
+        <div class="cl"><span class="ln">1</span><span class="lc" style="color:#3d3b5c">// Méthode de tri par sélection</span></div>
+        <div class="hl"><span class="ln">2</span><span class="lc">public void selectionSort(int[] arr) {</span></div>
+        <div class="hl"><span class="ln">3</span><span class="lc">    int n = arr.length;</span></div>
+        <div class="hl"><span class="ln">4</span><span class="lc">    for (int i = 0; i &lt; n - 1; i++) {</span></div>
+        <div class="cl"><span class="ln">5</span><span class="lc">        int minIdx = i;</span></div>
+        <div class="hl"><span class="ln">6</span><span class="lc">        for (int j = i+1; j &lt; n; j++) {</span></div>
+        <div class="hl"><span class="ln">11</span><span class="lc">        int temp = arr[minIdx];</span></div>
+        <div class="hl"><span class="ln">12</span><span class="lc">        arr[minIdx] = arr[i];</span></div>
+        <div class="hl"><span class="ln">13</span><span class="lc">        arr[i] = temp;</span></div>
+        <div class="cl"><span class="ln">15</span><span class="lc">}</span></div>
+      </div>
+    </div>
+  </div>
+  <div id="t-cmp" style="display:none">
+    <div class="cmp-grid">
+      <div class="code-blk"><div class="code-hdr">Etudiant_A.java</div><div class="code-body">
+        <div class="hl"><span class="ln">2</span><span class="lc">void sort(int[] arr) {</span></div>
+        <div class="hl"><span class="ln">3</span><span class="lc">  int n = arr.length;</span></div>
+        <div class="hl"><span class="ln">4</span><span class="lc">  for(int i=0;i&lt;n-1;i++){</span></div>
+        <div class="cl"><span class="ln">5</span><span class="lc">    int min = i;</span></div>
+        <div class="hl"><span class="ln">10</span><span class="lc">    int t=arr[min];</span></div>
+        <div class="hl"><span class="ln">11</span><span class="lc">    arr[min]=arr[i];</span></div>
+      </div></div>
+      <div class="code-blk"><div class="code-hdr">Etudiant_B.java</div><div class="code-body">
+        <div class="hl"><span class="ln">2</span><span class="lc">void selectionSort(int[] tab) {</span></div>
+        <div class="hl"><span class="ln">3</span><span class="lc">  int taille = tab.length;</span></div>
+        <div class="hl"><span class="ln">4</span><span class="lc">  for(int i=0;i&lt;taille-1;i++){</span></div>
+        <div class="cl"><span class="ln">5</span><span class="lc">    int minIndex = i;</span></div>
+        <div class="hl"><span class="ln">10</span><span class="lc">    int tmp=tab[minIndex];</span></div>
+        <div class="hl"><span class="ln">11</span><span class="lc">    tab[minIndex]=tab[i];</span></div>
+      </div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ─────────────────── PDF ─────────────────── -->
+<div class="pg" id="p-pdf">
+  <div class="pg-hdr"><h2>Rapport PDF</h2><p>Aperçu complet et téléchargement du rapport d'analyse · <span class="lang-b">Java</span> · 23/01/2024</p></div>
+
+  <!-- TOP HERO BANNER -->
+  <div style="position:relative;border-radius:20px;overflow:hidden;margin-bottom:22px;background:var(--navy)">
+    <!-- grid bg -->
+    <div style="position:absolute;inset:0;background-image:linear-gradient(rgba(108,99,255,0.09) 1px,transparent 1px),linear-gradient(90deg,rgba(108,99,255,0.09) 1px,transparent 1px);background-size:36px 36px;pointer-events:none"></div>
+    <!-- orb -->
+    <div style="position:absolute;top:-60px;right:80px;width:220px;height:220px;border-radius:50%;background:rgba(108,99,255,0.2);filter:blur(50px);pointer-events:none"></div>
+    <div style="position:absolute;bottom:-40px;left:60px;width:160px;height:160px;border-radius:50%;background:rgba(75,45,180,0.18);filter:blur(40px);pointer-events:none"></div>
+
+    <div style="position:relative;z-index:1;display:flex;align-items:center;gap:32px;padding:36px 40px">
+      <!-- animated PDF icon -->
+      <div style="width:90px;height:90px;background:linear-gradient(135deg,var(--p500),var(--p700));border-radius:22px;display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:0 12px 40px rgba(108,99,255,0.5);animation:pdfPulse 3s ease infinite">
+        <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/>
+          <line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/>
+        </svg>
+      </div>
+      <div style="flex:1">
+        <div style="font-size:10px;font-weight:700;color:var(--p300);letter-spacing:.8px;text-transform:uppercase;margin-bottom:8px">Rapport généré automatiquement</div>
+        <h3 style="font-size:22px;font-weight:900;color:#fff;letter-spacing:-.4px;margin-bottom:8px">Rapport_SimilarCode_23012024.pdf</h3>
+        <p style="font-size:13px;color:rgba(255,255,255,0.5);line-height:1.7;max-width:480px">Contient les scores de similarité, les lignes communes surlignées et la comparaison côte à côte pour chaque paire de fichiers.</p>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px;flex-shrink:0">
+        <button class="btn-act btn-bl" style="padding:13px 24px;font-size:13.5px;border-radius:12px;background:var(--p500);white-space:nowrap">
+          <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Télécharger le PDF
+        </button>
+        <button class="btn-act" style="padding:10px 24px;font-size:13px;border-radius:12px;background:rgba(255,255,255,0.08);color:rgba(255,255,255,0.7);border:1px solid rgba(255,255,255,0.15)" onclick="showP('res',null)">
+          ← Retour aux résultats
+        </button>
+      </div>
+    </div>
+
+    <!-- bottom strip with stats -->
+    <div style="border-top:1px solid rgba(255,255,255,0.07);display:grid;grid-template-columns:repeat(4,1fr)">
+      <div style="padding:14px 24px;border-right:1px solid rgba(255,255,255,0.07);text-align:center">
+        <div style="font-size:26px;font-weight:900;color:var(--p200);letter-spacing:-1px">3</div>
+        <div style="font-size:10.5px;color:rgba(255,255,255,0.3);margin-top:3px;text-transform:uppercase;letter-spacing:.4px">Fichiers</div>
+      </div>
+      <div style="padding:14px 24px;border-right:1px solid rgba(255,255,255,0.07);text-align:center">
+        <div style="font-size:26px;font-weight:900;color:#fb923c;letter-spacing:-1px">73%</div>
+        <div style="font-size:10.5px;color:rgba(255,255,255,0.3);margin-top:3px;text-transform:uppercase;letter-spacing:.4px">Score max.</div>
+      </div>
+      <div style="padding:14px 24px;border-right:1px solid rgba(255,255,255,0.07);text-align:center">
+        <div style="font-size:26px;font-weight:900;color:var(--p200);letter-spacing:-1px">24</div>
+        <div style="font-size:10.5px;color:rgba(255,255,255,0.3);margin-top:3px;text-transform:uppercase;letter-spacing:.4px">Lignes similaires</div>
+      </div>
+      <div style="padding:14px 24px;text-align:center">
+        <div style="font-size:26px;font-weight:900;color:#4ade80;letter-spacing:-1px">2</div>
+        <div style="font-size:10.5px;color:rgba(255,255,255,0.3);margin-top:3px;text-transform:uppercase;letter-spacing:.4px">Paires acceptables</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CONTENT GRID -->
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:18px">
+
+    <!-- PDF PREVIEW CARD -->
+    <div style="background:var(--card);border:1px solid var(--bdr);border-radius:16px;overflow:hidden">
+      <div style="padding:14px 18px;border-bottom:1px solid var(--bdr);display:flex;align-items:center;justify-content:space-between">
+        <div style="font-size:13px;font-weight:800;color:var(--tx)">Aperçu du rapport</div>
+        <span class="badge bv">PDF · 3 pages</span>
+      </div>
+      <!-- Simulated PDF pages -->
+      <div style="padding:18px;display:flex;flex-direction:column;gap:10px;background:linear-gradient(160deg,var(--p50),#fff)">
+        <!-- Page 1 simulation -->
+        <div style="background:#fff;border:1px solid var(--bdr);border-radius:8px;padding:14px;box-shadow:0 2px 8px rgba(108,99,255,0.07)">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;padding-bottom:8px;border-bottom:2px solid var(--p500)">
+            <div style="font-size:9px;font-weight:800;color:var(--p600);letter-spacing:.5px;text-transform:uppercase">Page 1 · Résumé exécutif</div>
+          </div>
+          <div style="display:flex;gap:10px;align-items:center;margin-bottom:10px">
+            <div style="position:relative;width:50px;height:50px;flex-shrink:0">
+              <svg width="50" height="50" viewBox="0 0 130 130">
+                <circle cx="65" cy="65" r="54" fill="none" stroke="var(--obg)" stroke-width="10"/>
+                <circle cx="65" cy="65" r="54" fill="none" stroke="var(--orange)" stroke-width="10" stroke-linecap="round" stroke-dasharray="339" stroke-dashoffset="91" transform="rotate(-90 65 65)"/>
+              </svg>
+              <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:900;color:var(--orange)">73%</div>
+            </div>
+            <div>
+              <div style="font-size:11px;font-weight:700;color:var(--tx)">Score de similarité maximal</div>
+              <div style="font-size:10px;color:var(--tx2);margin-top:2px">Entre Etudiant_A.java et Etudiant_B.java</div>
+            </div>
+          </div>
+          <div style="display:flex;gap:6px">
+            <div style="flex:1;height:5px;border-radius:3px;background:var(--orange)"></div>
+            <div style="flex:.44;height:5px;border-radius:3px;background:var(--gbg)"></div>
+            <div style="flex:.38;height:5px;border-radius:3px;background:var(--gbg)"></div>
+          </div>
+          <div style="display:flex;gap:6px;margin-top:4px">
+            <div style="flex:1;font-size:9px;color:var(--orange);font-weight:600">73%</div>
+            <div style="flex:.44;font-size:9px;color:var(--green);font-weight:600">32%</div>
+            <div style="flex:.38;font-size:9px;color:var(--green);font-weight:600">28%</div>
+          </div>
+        </div>
+        <!-- Page 2 simulation -->
+        <div style="background:#fff;border:1px solid var(--bdr);border-radius:8px;padding:12px;box-shadow:0 2px 8px rgba(108,99,255,0.07)">
+          <div style="font-size:9px;font-weight:800;color:var(--p600);letter-spacing:.5px;text-transform:uppercase;margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid var(--bdr)">Page 2 · Lignes similaires</div>
+          <div style="background:#0f0e23;border-radius:6px;padding:8px;font-family:var(--mono);font-size:9px">
+            <div style="color:#3d3b5c">// Méthode de tri</div>
+            <div style="background:rgba(251,191,36,0.12);padding:0 4px;color:#fde68a">void selectionSort(int[] arr) {</div>
+            <div style="background:rgba(251,191,36,0.12);padding:0 4px;color:#fde68a">  int n = arr.length;</div>
+            <div style="color:#c8c4f0">  int minIdx = i;</div>
+            <div style="background:rgba(251,191,36,0.12);padding:0 4px;color:#fde68a">  int temp = arr[minIdx];</div>
+          </div>
+        </div>
+        <!-- Page 3 -->
+        <div style="background:#fff;border:1px solid var(--bdr);border-radius:8px;padding:12px;box-shadow:0 2px 8px rgba(108,99,255,0.07)">
+          <div style="font-size:9px;font-weight:800;color:var(--p600);letter-spacing:.5px;text-transform:uppercase;margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid var(--bdr)">Page 3 · Comparaison côte à côte</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+            <div style="background:#0f0e23;border-radius:5px;padding:7px;font-family:var(--mono);font-size:8px">
+              <div style="color:rgba(255,255,255,0.3);margin-bottom:4px">Etudiant_A.java</div>
+              <div style="background:rgba(251,191,36,0.15);color:#fde68a;padding:1px 0">void sort(int[] arr)</div>
+              <div style="color:#c8c4f0">  int n = arr.len..</div>
+            </div>
+            <div style="background:#0f0e23;border-radius:5px;padding:7px;font-family:var(--mono);font-size:8px">
+              <div style="color:rgba(255,255,255,0.3);margin-bottom:4px">Etudiant_B.java</div>
+              <div style="background:rgba(251,191,36,0.15);color:#fde68a;padding:1px 0">void selSort(int[] tab)</div>
+              <div style="color:#c8c4f0">  int t = tab.len..</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT COLUMN -->
+    <div style="display:flex;flex-direction:column;gap:14px">
+
+      <!-- Rapport details -->
+      <div style="background:var(--card);border:1px solid var(--bdr);border-radius:16px;overflow:hidden">
+        <div style="padding:14px 18px;border-bottom:1px solid var(--bdr)">
+          <div style="font-size:13px;font-weight:800">Détails du rapport</div>
+        </div>
+        <div style="padding:4px 0">
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 18px;border-bottom:1px solid #f5f4ff">
+            <span style="font-size:12px;color:var(--tx2)">Fichier</span>
+            <span style="font-size:12px;font-weight:700;font-family:var(--mono)">Rapport_23012024.pdf</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 18px;border-bottom:1px solid #f5f4ff">
+            <span style="font-size:12px;color:var(--tx2)">Date de génération</span>
+            <span style="font-size:12px;font-weight:700">23 Janvier 2024</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 18px;border-bottom:1px solid #f5f4ff">
+            <span style="font-size:12px;color:var(--tx2)">Langage analysé</span>
+            <span class="lang-b">Java</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 18px;border-bottom:1px solid #f5f4ff">
+            <span style="font-size:12px;color:var(--tx2)">Nombre de pages</span>
+            <span style="font-size:12px;font-weight:700">3 pages</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 18px;border-bottom:1px solid #f5f4ff">
+            <span style="font-size:12px;color:var(--tx2)">Verdict global</span>
+            <span class="badge bo">⚠ À vérifier</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 18px">
+            <span style="font-size:12px;color:var(--tx2)">Algorithme</span>
+            <span style="font-size:11px;font-weight:700;color:var(--p600)">Cosinus + Jaccard</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Paires summary -->
+      <div style="background:var(--card);border:1px solid var(--bdr);border-radius:16px;overflow:hidden">
+        <div style="padding:14px 18px;border-bottom:1px solid var(--bdr)">
+          <div style="font-size:13px;font-weight:800">Scores par paire</div>
+        </div>
+        <div style="padding:14px 18px;display:flex;flex-direction:column;gap:10px">
+          <div>
+            <div style="display:flex;justify-content:space-between;margin-bottom:5px">
+              <span style="font-size:11.5px;font-weight:600;font-family:var(--mono)">A vs B</span>
+              <span style="font-size:11.5px;font-weight:800;color:var(--orange)">73%</span>
+            </div>
+            <div style="height:7px;background:var(--p100);border-radius:10px;overflow:hidden"><div style="width:73%;height:100%;background:var(--orange);border-radius:10px"></div></div>
+          </div>
+          <div>
+            <div style="display:flex;justify-content:space-between;margin-bottom:5px">
+              <span style="font-size:11.5px;font-weight:600;font-family:var(--mono)">A vs C</span>
+              <span style="font-size:11.5px;font-weight:800;color:var(--green)">32%</span>
+            </div>
+            <div style="height:7px;background:var(--p100);border-radius:10px;overflow:hidden"><div style="width:32%;height:100%;background:var(--green);border-radius:10px"></div></div>
+          </div>
+          <div>
+            <div style="display:flex;justify-content:space-between;margin-bottom:5px">
+              <span style="font-size:11.5px;font-weight:600;font-family:var(--mono)">B vs C</span>
+              <span style="font-size:11.5px;font-weight:800;color:var(--green)">28%</span>
+            </div>
+            <div style="height:7px;background:var(--p100);border-radius:10px;overflow:hidden"><div style="width:28%;height:100%;background:var(--green);border-radius:10px"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Download actions -->
+      <div style="background:linear-gradient(135deg,var(--p50),#fff);border:1px solid var(--p200);border-radius:16px;padding:18px">
+        <div style="font-size:12px;font-weight:800;color:var(--p600);margin-bottom:12px;text-transform:uppercase;letter-spacing:.5px">Actions</div>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <button class="btn-act btn-bl" style="width:100%;justify-content:center;padding:12px">
+            <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Télécharger le PDF
+          </button>
+          <button class="btn-act btn-ol" style="width:100%;justify-content:center;padding:12px">
+            <svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+            Nouvelle analyse
+          </button>
+          <button class="btn-act btn-ol" style="width:100%;justify-content:center;padding:12px" onclick="showP('res',null)">
+            <svg viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+            Voir les résultats
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<style>
+@keyframes pdfPulse{0%,100%{box-shadow:0 12px 40px rgba(108,99,255,0.5)}50%{box-shadow:0 12px 50px rgba(108,99,255,0.75)}}
+</style>
+
+
+<!-- ─────────────────── DESIGN SYSTEM ─────────────────── -->
+<div class="pg" id="p-ds">
+  <div class="pg-hdr"><h2>Design System</h2><p>Composants UI de SimilarCode · Police DM Sans</p></div>
+
+  <!-- SCORE RINGS -->
+  <div class="ds-section">
+    <div class="ds-sec-title">Scores de similarité</div>
+    <div class="ds-score-row">
+      <div class="ds-score-item">
+        <div class="score-ring">
+          <svg viewBox="0 0 130 130">
+            <circle cx="65" cy="65" r="54" fill="none" stroke="var(--gbg)" stroke-width="10"/>
+            <circle cx="65" cy="65" r="54" fill="none" stroke="var(--green)" stroke-width="10" stroke-linecap="round" stroke-dasharray="339" stroke-dashoffset="230" transform="rotate(-90 65 65)"/>
+          </svg>
+          <div class="score-ring-lbl"><div class="score-n" style="color:var(--green)">32%</div><div class="score-l">Faible</div></div>
+        </div>
+        <span class="badge bg">Acceptable</span>
+      </div>
+      <div class="ds-score-item">
+        <div class="score-ring">
+          <svg viewBox="0 0 130 130">
+            <circle cx="65" cy="65" r="54" fill="none" stroke="var(--obg)" stroke-width="10"/>
+            <circle cx="65" cy="65" r="54" fill="none" stroke="var(--orange)" stroke-width="10" stroke-linecap="round" stroke-dasharray="339" stroke-dashoffset="91" transform="rotate(-90 65 65)"/>
+          </svg>
+          <div class="score-ring-lbl"><div class="score-n" style="color:var(--orange)">73%</div><div class="score-l">Élevée</div></div>
+        </div>
+        <span class="badge bo">À vérifier</span>
+      </div>
+      <div class="ds-score-item">
+        <div class="score-ring">
+          <svg viewBox="0 0 130 130">
+            <circle cx="65" cy="65" r="54" fill="none" stroke="var(--rbg)" stroke-width="10"/>
+            <circle cx="65" cy="65" r="54" fill="none" stroke="var(--red)" stroke-width="10" stroke-linecap="round" stroke-dasharray="339" stroke-dashoffset="30" transform="rotate(-90 65 65)"/>
+          </svg>
+          <div class="score-ring-lbl"><div class="score-n" style="color:var(--red)">91%</div><div class="score-l">Critique</div></div>
+        </div>
+        <span class="badge br">Plagiat probable</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- BADGES -->
+  <div class="ds-section">
+    <div class="ds-sec-title">Badges & alertes</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">
+      <span class="badge bv">Violet</span><span class="badge bg">Même langage ✓</span><span class="badge br">Langages différents ✗</span><span class="badge bo">Vérification requise</span><span class="badge bgr">En attente</span><span class="lang-b">Java</span>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:8px;max-width:500px">
+      <div class="alert al-s"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>Compte créé avec succès !</div>
+      <div class="alert al-e"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>Cet email est déjà utilisé.</div>
+      <div class="alert al-i"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>Tous les fichiers doivent être du même langage.</div>
+    </div>
+  </div>
+
+  <!-- FORMS -->
+  <div class="ds-section">
+    <div class="ds-sec-title">États des formulaires</div>
+    <div style="max-width:360px;display:flex;flex-direction:column;gap:4px">
+      <div class="fg"><label class="form-lbl">Normal</label><input class="form-inp" type="text" placeholder="Entrez votre texte..."></div>
+      <div class="fg"><label class="form-lbl">Focus</label><input class="form-inp" type="text" style="border-color:var(--p500);box-shadow:0 0 0 3px rgba(108,99,255,0.13)" placeholder="État focus"></div>
+      <div class="fg"><label class="form-lbl">Erreur</label><input class="form-inp err" type="text" value="email_invalide"><div class="form-err">Format d'email invalide</div></div>
+      <div class="fg"><label class="form-lbl">Succès</label><input class="form-inp ok" type="text" value="wissal@université.ma"><div class="form-ok">Email valide ✓</div></div>
+    </div>
+  </div>
+
+  <!-- PROGRESS BARS -->
+  <div class="ds-section">
+    <div class="ds-sec-title">Barres de progression</div>
+    <div style="display:flex;flex-direction:column;gap:10px;max-width:400px">
+      <div><div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px"><span style="color:var(--tx2)">Faible — 32%</span><span style="color:var(--green);font-weight:700">32%</span></div><div class="pb"><div class="pbf" style="width:32%;background:var(--green)"></div></div></div>
+      <div><div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px"><span style="color:var(--tx2)">Élevé — 73%</span><span style="color:var(--orange);font-weight:700">73%</span></div><div class="pb"><div class="pbf" style="width:73%;background:var(--orange)"></div></div></div>
+      <div><div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px"><span style="color:var(--tx2)">Critique — 91%</span><span style="color:var(--red);font-weight:700">91%</span></div><div class="pb"><div class="pbf" style="width:91%;background:var(--red)"></div></div></div>
+    </div>
+  </div>
+</div>
+
+</main>
+</div><!-- /app-body -->
+
+<!-- ══════════════════════════════
+     MODAL DÉTAILS
+══════════════════════════════ -->
+<div class="modal-ov" id="modal" onclick="closeMOut(event)">
+  <div class="modal-box">
+    <div class="modal-hdr">
+      <div><h3>Détails de similarité</h3><p style="font-size:12px;color:var(--tx2);margin-top:3px">Etudiant_A.java vs Etudiant_B.java</p></div>
+      <button class="modal-close" onclick="closeM()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div style="display:flex;align-items:center;gap:20px;padding:18px;background:linear-gradient(135deg,#fff9f0,#fff);border:1px solid #fed7aa;border-radius:14px;margin-bottom:20px">
+        <div style="position:relative;width:90px;height:90px;flex-shrink:0">
+          <svg width="90" height="90" viewBox="0 0 130 130">
+            <circle cx="65" cy="65" r="54" fill="none" stroke="var(--obg)" stroke-width="10"/>
+            <circle cx="65" cy="65" r="54" fill="none" stroke="var(--orange)" stroke-width="10" stroke-linecap="round" stroke-dasharray="339" stroke-dashoffset="91" transform="rotate(-90 65 65)"/>
+          </svg>
+          <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:900;color:var(--orange)">73%</div>
+        </div>
+        <div>
+          <div style="font-size:15px;font-weight:800;margin-bottom:5px">Similarité élevée détectée</div>
+          <div style="font-size:12.5px;color:var(--tx2);line-height:1.65">24 lignes similaires sur 35 lignes total<br>Langage: <span class="lang-b">Java</span> · 23/01/2024</div>
+        </div>
+      </div>
+      <div class="meta-grid" style="margin-bottom:18px">
+        <div class="meta-i"><div class="meta-l">Fichier 1</div><div class="meta-v" style="font-size:12px">Etudiant_A.java</div></div>
+        <div class="meta-i"><div class="meta-l">Fichier 2</div><div class="meta-v" style="font-size:12px">Etudiant_B.java</div></div>
+        <div class="meta-i"><div class="meta-l">Lignes sim.</div><div class="meta-v">24 / 35</div></div>
+      </div>
+      <div style="font-size:10.5px;font-weight:800;color:var(--tx2);margin-bottom:10px;letter-spacing:.6px;text-transform:uppercase">Comparaison côte à côte</div>
+      <div class="cmp-grid">
+        <div class="code-blk"><div class="code-hdr" style="font-size:10px">Etudiant_A.java</div><div class="code-body">
+          <div class="hl"><span class="ln">2</span><span class="lc">void sort(int[] arr) {</span></div>
+          <div class="hl"><span class="ln">3</span><span class="lc">  int n = arr.length;</span></div>
+          <div class="cl"><span class="ln">5</span><span class="lc">    int min = i;</span></div>
+          <div class="hl"><span class="ln">10</span><span class="lc">    int t=arr[min];</span></div>
+          <div class="hl"><span class="ln">11</span><span class="lc">    arr[min]=arr[i];</span></div>
+        </div></div>
+        <div class="code-blk"><div class="code-hdr" style="font-size:10px">Etudiant_B.java</div><div class="code-body">
+          <div class="hl"><span class="ln">2</span><span class="lc">void selectionSort(int[] tab) {</span></div>
+          <div class="hl"><span class="ln">3</span><span class="lc">  int taille = tab.length;</span></div>
+          <div class="cl"><span class="ln">5</span><span class="lc">    int minIndex = i;</span></div>
+          <div class="hl"><span class="ln">10</span><span class="lc">    int tmp=tab[minIndex];</span></div>
+          <div class="hl"><span class="ln">11</span><span class="lc">    tab[minIndex]=tab[i];</span></div>
+        </div></div>
+      </div>
+      <div style="margin-top:18px;display:flex;gap:10px">
+        <button class="btn-act btn-bl" onclick="telechargerPDF();closeM()"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Télécharger PDF</button>
+        <button class="btn-act btn-ol" onclick="closeM()">Fermer</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════
+//  CONFIGURATION BACKEND
+// ═══════════════════════════════════════════════════
+var API_BASE = 'http://localhost:8080';
+
+// ═══════════════════════════════════════════════════
+//  ÉTAT GLOBAL
+// ═══════════════════════════════════════════════════
+var files = [];
+var currentUser = null;      // { id, nom, email } après connexion/inscription
+var uploadedIds = [];        // IDs des FichierCode uploadés sur le backend
+var analyseResult = null;    // AnalyseResponse du backend
+var currentAnalyseId = null;
+
+// ═══════════════════════════════════════════════════
+//  UTILITAIRES
+// ═══════════════════════════════════════════════════
+function langFromName(name) {
+  var ext = (name.split('.').pop() || '').toLowerCase();
+  if (ext === 'java') return 'Java';
+  if (ext === 'py')   return 'Python';
+  if (ext === 'c')    return 'C';
+  if (ext === 'cpp' || ext === 'cc') return 'C++';
+  return null;
+}
+
+function fmtSize(bytes) {
+  if (bytes >= 1048576) return (bytes / 1048576).toFixed(1) + ' MB';
+  if (bytes >= 1024)    return (bytes / 1024).toFixed(1) + ' KB';
+  return bytes + ' B';
+}
+
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function showEl(id)  { var e=document.getElementById(id); if(e) e.style.display='flex'; }
+function hideEl(id)  { var e=document.getElementById(id); if(e) e.style.display='none'; }
+function showBlk(id) { var e=document.getElementById(id); if(e) e.style.display='block'; }
+
+// ═══════════════════════════════════════════════════
+//  MISE À JOUR NAVBAR
+// ═══════════════════════════════════════════════════
+function updateNavUser() {
+  var el   = document.getElementById('nav-user-name');
+  var wrap = document.getElementById('nav-user-wrap');
+  var btn  = document.getElementById('nb-login-btn');
+  if (el && currentUser)   el.textContent = currentUser.nom;
+  if (wrap) wrap.style.display = currentUser ? 'flex' : 'none';
+  if (btn)  btn.style.display  = currentUser ? 'none' : '';
+}
+
+// ═══════════════════════════════════════════════════
+//  INSCRIPTION → POST /api/enseignants
+// ═══════════════════════════════════════════════════
+function doReg() {
+  var nom   = (document.getElementById('rn') || {}).value || '';
+  var email = (document.getElementById('re') || {}).value || '';
+  var p     = (document.getElementById('rp') || {}).value || '';
+  var p2    = (document.getElementById('rp2') || {}).value || '';
+
+  hideEl('r-err'); hideEl('r-ok'); hideEl('rp-err');
+  document.getElementById('rp2').className = 'form-inp';
+
+  if (!nom || !email || !p) {
+    var errEl = document.getElementById('r-err');
+    if (errEl) { errEl.style.display='flex'; errEl.querySelector('span') && (errEl.querySelector('span').textContent = 'Tous les champs sont obligatoires.'); }
+    return;
+  }
+  if (p !== p2) {
+    document.getElementById('rp-err').style.display = 'block';
+    document.getElementById('rp2').className = 'form-inp err';
+    return;
+  }
+
+  var btn = document.querySelector('#p-reg .auth-submit');
+  if (btn) { btn.disabled = true; btn.innerHTML = '<span>Inscription en cours...</span>'; }
+
+  fetch(API_BASE + '/api/enseignants', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ nom: nom, email: email, motDePasse: p })
+  })
+  .then(function(res) {
+    if (!res.ok) return res.json().then(function(e) { throw e; });
+    return res.json();
+  })
+  .then(function(data) {
+    currentUser = { id: data.id, nom: data.nom, email: data.email };
+    updateNavUser();
+    showEl('r-ok');
+    setTimeout(function() { showP('up', null); }, 1400);
+  })
+  .catch(function(err) {
+    var msg = (err && err.message) ? err.message : 'Cet email est déjà utilisé ou données invalides.';
+    var errEl = document.getElementById('r-err');
+    if (errEl) {
+      errEl.style.display = 'flex';
+      var span = errEl.querySelector('span');
+      if (span) span.textContent = msg;
+    }
+  })
+  .finally(function() {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg> Créer mon compte';
+    }
+  });
+}
+
+// ═══════════════════════════════════════════════════
+//  CONNEXION → POST /api/enseignants/login
+// ═══════════════════════════════════════════════════
+function doLogin() {
+  var email = (document.getElementById('le') || {}).value || '';
+  var mdp   = (document.getElementById('lp') || {}).value || '';
+
+  hideEl('l-err'); hideEl('l-ok');
+
+  if (!email || !mdp) {
+    showEl('l-err');
+    var errEl = document.getElementById('l-err');
+    if (errEl) { var span = errEl.querySelector('span'); if (span) span.textContent = 'Veuillez remplir tous les champs.'; }
+    return;
+  }
+
+  var btn = document.querySelector('#p-login .auth-submit');
+  if (btn) { btn.disabled = true; btn.innerHTML = '<span>Connexion...</span>'; }
+
+  fetch(API_BASE + '/api/enseignants/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: email, motDePasse: mdp })
+  })
+  .then(function(res) {
+    if (res.status === 401) throw new Error('Email ou mot de passe incorrect.');
+    if (!res.ok) throw new Error('Erreur serveur (' + res.status + ')');
+    return res.json();
+  })
+  .then(function(enseignant) {
+    currentUser = { id: enseignant.id, nom: enseignant.nom, email: enseignant.email };
+    updateNavUser();
+    showEl('l-ok');
+    setTimeout(function() { showP('up', null); }, 1200);
+  })
+  .catch(function(err) {
+    showEl('l-err');
+    var errEl = document.getElementById('l-err');
+    if (errEl) { var span = errEl.querySelector('span'); if (span) span.textContent = err.message || 'Erreur de connexion.'; }
+  })
+  .finally(function() {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg> Se connecter';
+    }
+  });
+}
+// ═══════════════════════════════════════════════════
+//  GESTION DES FICHIERS (UI locale)
+// ═══════════════════════════════════════════════════
+function handleFiles(fileList) {
+  Array.prototype.forEach.call(fileList, function(f) {
+    var lang = langFromName(f.name);
+    if (!lang) return;
+    files.push({ name: f.name, lang: lang, size: fmtSize(f.size), file: f });
+  });
+  renderF();
+}
+
+function removeF(i) { files.splice(i, 1); renderF(); }
+function resetF()   { files = []; uploadedIds = []; renderF(); }
+
+// ═══════════════════════════════════════════════════
+//  NAVIGATION
+// ═══════════════════════════════════════════════════
+function showP(id, triggerEl) {
+  document.querySelectorAll('.pg').forEach(function(p) { p.classList.remove('show'); });
+  var t = document.getElementById('p-' + id);
+  if (t) t.classList.add('show');
+
+  document.querySelectorAll('.ni,.nl').forEach(function(n) { n.classList.remove('act'); });
+  if (triggerEl) triggerEl.classList.add('act');
+  var nbBtn = document.getElementById('nb-' + id);
+  if (nbBtn) nbBtn.classList.add('act');
+
+  if (id === 'load') lancerAnalyseBackend();
+}
+
+// ═══════════════════════════════════════════════════
+//  RENDU LISTE FICHIERS
+// ═══════════════════════════════════════════════════
+function renderF() {
+  var list     = document.getElementById('f-list');
+  var empty    = document.getElementById('f-empty');
+  var val      = document.getElementById('f-val');
+  var act      = document.getElementById('f-act');
+  var cnt      = document.getElementById('f-count');
+  var st       = document.getElementById('f-status');
+  var langEl   = document.getElementById('f-lang');
+  var langNone = document.getElementById('f-lang-none');
+  cnt.textContent = files.length;
+
+  if (!files.length) {
+    empty.style.display = 'flex'; list.innerHTML = ''; val.innerHTML = '';
+    act.style.display = 'none'; st.className = 'badge bgr'; st.textContent = 'En attente';
+    langEl.style.display = 'none'; langNone.style.display = ''; langNone.textContent = '—';
+    return;
+  }
+  empty.style.display = 'none'; act.style.display = 'flex';
+
+  list.innerHTML = files.map(function(f, i) {
+    var c  = f.lang === 'Java' ? 'var(--p500)' : 'var(--orange)';
+    var bc = f.lang === 'Java' ? 'bv' : 'bo';
+    return '<div class="fi-item"><div class="fi-ico"><svg viewBox="0 0 24 24" stroke="' + c + '" fill="none" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></div><div class="fi-info"><div class="fi-name">' + f.name + '</div><div class="fi-meta"><span class="badge ' + bc + '" style="font-size:9.5px;padding:1px 7px">' + f.lang + '</span><span>· ' + f.size + '</span></div></div><span class="badge bg" style="font-size:11px;flex-shrink:0">✓ Valide</span><button class="del-btn" onclick="removeF(' + i + ')"><svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a1 1 0 011-1h4a1 1 0 011 1v2"/></svg></button></div>';
+  }).join('');
+
+  var allSame = files.every(function(f) { return f.lang === files[0].lang; });
+  if (files.length < 2) {
+    val.innerHTML = '<div class="alert al-i" style="margin:12px 0 0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>Minimum 2 fichiers requis</div>';
+    st.className = 'badge bgr'; st.textContent = 'Incomplet';
+    langEl.style.display = 'none'; langNone.style.display = ''; langNone.textContent = '—';
+  } else if (allSame) {
+    val.innerHTML = '<div class="val-bar val-ok"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.2"><polyline points="20 6 9 17 4 12"/></svg><span>Tous les fichiers sont en <strong>' + files[0].lang + '</strong> — Prêt pour l\'analyse ✓</span></div>';
+    st.className = 'badge bg'; st.textContent = '✓ Prêt';
+    langEl.style.display = ''; langNone.style.display = 'none'; langEl.textContent = files[0].lang;
+  } else {
+    val.innerHTML = '<div class="val-bar val-err"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg><span>Langages différents détectés — Analyse impossible</span></div>';
+    st.className = 'badge br'; st.textContent = 'Erreur';
+    langEl.style.display = 'none'; langNone.style.display = ''; langNone.textContent = 'Mixte';
+  }
+}
+
+// ═══════════════════════════════════════════════════
+//  FORCE MOT DE PASSE
+// ═══════════════════════════════════════════════════
+function checkPw(v) {
+  var bars = ['pb1', 'pb2', 'pb3', 'pb4'];
+  var lbl = document.getElementById('pw-lbl');
+  var strength = 0;
+  if (v.length >= 6) strength++;
+  if (v.length >= 10) strength++;
+  if (/[A-Z]/.test(v) && /[0-9]/.test(v)) strength++;
+  if (/[^A-Za-z0-9]/.test(v)) strength++;
+  var colors = ['var(--red)', 'var(--orange)', 'var(--orange)', 'var(--green)'];
+  var labels = ['Trop court', 'Faible', 'Moyen', 'Fort'];
+  bars.forEach(function(id, i) {
+    var el = document.getElementById(id);
+    if (el) el.style.background = i < strength ? colors[strength - 1] : 'var(--bdr)';
+  });
+  if (lbl) {
+    lbl.textContent = v.length ? labels[Math.max(0, strength - 1)] : '';
+    lbl.style.color = strength > 0 ? colors[strength - 1] : 'var(--tx3)';
+  }
+}
+
+// ═══════════════════════════════════════════════════
+//  ANALYSE BACKEND
+//  1. Upload chaque fichier  → POST /api/fichiers/upload?enseignantId=X
+//  2. Lancer analyse         → POST /api/analyses
+//  3. Afficher résultats     → AnalyseResponse
+// ═══════════════════════════════════════════════════
+// ═══════════════════════════════════════════════════
+//  PARSER ROBUSTE de la réponse AnalyseResponse
+//  Lit le texte JSON sans le parser entièrement
+//  (la réponse peut contenir les contenus de fichiers > 1MB)
+// ═══════════════════════════════════════════════════
+function parseAnalyseResponse(txt) {
+  var result = {};
+
+  // analyseId
+  var m = txt.match(/"analyseId"\s*:\s*(\d+)/);
+  result.analyseId = m ? parseInt(m[1]) : null;
+
+  // resultatId
+  m = txt.match(/"resultatId"\s*:\s*(\d+)/);
+  result.resultatId = m ? parseInt(m[1]) : null;
+
+  // pourcentage
+  m = txt.match(/"pourcentage"\s*:\s*([\d.]+)/);
+  result.pourcentage = m ? parseFloat(m[1]) : 0;
+
+  // language
+  m = txt.match(/"language"\s*:\s*"([^"]+)"/);
+  result.language = m ? m[1] : '';
+
+  // dateAnalyse
+  m = txt.match(/"dateAnalyse"\s*:\s*"([^"]+)"/);
+  result.dateAnalyse = m ? m[1] : '';
+
+  // nomsFichiers — tableau de strings
+  m = txt.match(/"nomsFichiers"\s*:\s*\[([^\]]+)\]/);
+  if (m) {
+    result.nomsFichiers = m[1].match(/"([^"]+)"/g)
+      ? m[1].match(/"([^"]+)"/g).map(function(s){ return s.replace(/"/g,''); })
+      : [];
+  } else {
+    result.nomsFichiers = [];
+  }
+
+  // lignesSimilaires — tableau de strings (peut être vide)
+  m = txt.match(/"lignesSimilaires"\s*:\s*\[([^\]]*?)\]/s);
+  if (m && m[1].trim()) {
+    var raw = m[1].match(/"((?:[^"\\]|\\.)*)"/g);
+    result.lignesSimilaires = raw ? raw.map(function(s){
+      return s.slice(1,-1).replace(/\\n/g,'\n').replace(/\\t/g,'\t').replace(/\\"/g,'"');
+    }) : [];
+  } else {
+    result.lignesSimilaires = [];
+  }
+
+  // contenusFichiers — on ne les parse pas (trop volumineux), on laisse vide
+  result.contenusFichiers = [];
+
+  return result;
+}
+
+function lancerAnalyseBackend() {
+  if (!currentUser) {
+    alert('Veuillez vous connecter ou vous inscrire avant de lancer une analyse.');
+    showP('login', null);
+    return;
+  }
+  if (files.length < 2) {
+    alert('Minimum 2 fichiers requis.');
+    showP('up', null);
+    return;
+  }
+
+  // Réinitialise la page chargement
+  resetLoadPage();
+
+  var bar     = document.getElementById('ld-bar');
+  var pctEl   = document.getElementById('ld-pct');
+  var substep = document.getElementById('ld-substep');
+  var badge   = document.getElementById('ld-status-badge');
+  var cta     = document.getElementById('ld-cta');
+  var circle  = document.getElementById('ld-circle');
+
+  function setProgress(pct, label) {
+    if (bar)     bar.style.width = pct + '%';
+    if (pctEl)   pctEl.textContent = Math.round(pct) + '%';
+    if (substep) substep.textContent = label;
+    if (circle)  circle.style.strokeDashoffset = (251 - (pct / 100) * 251) + '';
+  }
+
+  function markStep(n, timeStr) {
+    var ic  = document.getElementById('st' + n + '-ic');
+    var row = document.getElementById('st' + n);
+    var dur = document.getElementById('st' + n + '-dur');
+    if (ic) {
+      ic.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>';
+      ic.style.cssText = 'width:34px;height:34px;border-radius:50%;border:2px solid var(--green);background:var(--green);display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .3s;box-shadow:0 0 0 4px rgba(22,163,74,0.15)';
+    }
+    if (row) row.style.background = 'var(--gbg)';
+    if (dur) dur.textContent = timeStr || '';
+  }
+
+  function showError(msg) {
+    if (substep) substep.textContent = '❌ ' + msg;
+    if (badge)   { badge.className = 'badge br'; badge.textContent = 'Erreur'; }
+    if (cta)     {
+      cta.disabled = false; cta.style.opacity = '1'; cta.style.cursor = 'pointer';
+      cta.textContent = '← Retour';
+      cta.onclick = function() { showP('up', null); };
+    }
+  }
+
+  // ── ÉTAPE 1 : upload ──
+  setProgress(5, 'Upload des fichiers vers le serveur...');
+  uploadedIds = [];
+  var t0 = Date.now();
+
+  var uploadPromises = files.map(function(f) {
+    var fd = new FormData();
+    fd.append('fichier', f.file);
+    return fetch(API_BASE + '/api/fichiers/upload?enseignantId=' + currentUser.id, {
+      method: 'POST',
+      body: fd
+    })
+    .then(function(res) {
+      if (!res.ok) throw new Error('Erreur upload HTTP ' + res.status);
+      return res.text();
+    })
+    .then(function(txt) {
+      // Extraire uniquement l'id sans parser tout le JSON (contenu fichier trop grand)
+      var m = txt.match(/"id"\s*:\s*(\d+)/);
+      if (!m) throw new Error('Upload: id introuvable dans la réponse');
+      uploadedIds.push(parseInt(m[1]));
+      setProgress(5 + Math.round((uploadedIds.length / files.length) * 25), 'Upload ' + uploadedIds.length + '/' + files.length + ' fichiers...');
+    });
+  });
+
+  Promise.all(uploadPromises)
+  .then(function() {
+    var uploadTime = ((Date.now() - t0) / 1000).toFixed(1) + 's';
+    markStep(1, uploadTime);
+    setProgress(32, 'Tokenisation des fichiers...');
+
+    // ── ÉTAPE 2 : lancer l'analyse ──
+    var t1 = Date.now();
+    return fetch(API_BASE + '/api/analyses', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fichiersIds: uploadedIds, enseignantId: currentUser.id })
+    })
+    .then(function(res) {
+      if (!res.ok) throw new Error('Erreur analyse HTTP ' + res.status);
+      return res.text().then(function(txt) { return parseAnalyseResponse(txt); });
+    })
+    .then(function(result) {
+      var analyseTime = ((Date.now() - t1) / 1000).toFixed(1) + 's';
+      analyseResult    = result;
+      currentAnalyseId = result.analyseId;
+
+      setProgress(65, 'Calcul cosinus & Jaccard terminé...');
+      markStep(2, analyseTime);
+
+      setTimeout(function() {
+        setProgress(82, 'Détection des lignes similaires...');
+        markStep(3, '');
+      }, 350);
+
+      setTimeout(function() {
+        setProgress(96, 'Génération du rapport PDF...');
+        markStep(4, '');
+      }, 750);
+
+      setTimeout(function() {
+        setProgress(100, 'Analyse terminée avec succès !');
+        if (badge) { badge.className = 'badge bg'; badge.textContent = '✓ Terminé'; }
+        if (cta)   { cta.disabled = false; cta.style.opacity = '1'; cta.style.cursor = 'pointer'; }
+        var hint = document.getElementById('cta-hint');
+        if (hint) hint.textContent = 'Prêt — cliquez pour voir les résultats';
+        afficherResultats(result);
+      }, 1200);
+    });
+  })
+  .catch(function(err) {
+    console.error('Erreur analyse backend:', err);
+    var msg = (err && err.message) ? err.message : (typeof err === 'string' ? err : 'Erreur serveur.');
+    showError(msg);
+  });
+}
+
+function resetLoadPage() {
+  var bar     = document.getElementById('ld-bar');
+  var pctEl   = document.getElementById('ld-pct');
+  var circle  = document.getElementById('ld-circle');
+  var badge   = document.getElementById('ld-status-badge');
+  var cta     = document.getElementById('ld-cta');
+  var hint    = document.getElementById('cta-hint');
+  var substep = document.getElementById('ld-substep');
+
+  if (bar)     bar.style.width = '0%';
+  if (pctEl)   pctEl.textContent = '0%';
+  if (circle)  circle.style.strokeDashoffset = '251';
+  if (badge)   { badge.className = 'badge bv'; badge.textContent = 'En cours...'; }
+  if (cta)     { cta.disabled = true; cta.style.opacity = '.4'; cta.style.cursor = 'not-allowed'; cta.textContent = 'Voir les résultats'; cta.onclick = function() { showP('res', null); }; }
+  if (hint)    hint.textContent = 'En attente de la fin d\'analyse...';
+  if (substep) substep.textContent = 'Initialisation...';
+
+  ['1','2','3','4'].forEach(function(n) {
+    var ic  = document.getElementById('st' + n + '-ic');
+    var row = document.getElementById('st' + n);
+    var dur = document.getElementById('st' + n + '-dur');
+    if (ic)  ic.style.cssText = 'width:34px;height:34px;border-radius:50%;border:2px solid var(--bdr);background:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .3s';
+    if (row) row.style.background = '';
+    if (dur) dur.textContent = '';
+  });
+}
+
+// ═══════════════════════════════════════════════════
+//  AFFICHAGE DES RÉSULTATS depuis AnalyseResponse
+// ═══════════════════════════════════════════════════
+function afficherResultats(r) {
+  if (!r) return;
+  var pct = Math.round(r.pourcentage);
+
+  // Score ring
+  var scoreN = document.querySelector('#p-res .score-n');
+  if (scoreN) scoreN.textContent = pct + '%';
+
+  var ringCircle = document.querySelector('#p-res .score-ring circle:nth-child(2)');
+  if (ringCircle) {
+    var dashoffset = 339 - (pct / 100) * 339;
+    ringCircle.setAttribute('stroke-dashoffset', Math.round(dashoffset));
+    var color = pct >= 60 ? 'var(--orange)' : pct >= 40 ? 'var(--p400)' : 'var(--green)';
+    ringCircle.setAttribute('stroke', color);
+    if (scoreN) scoreN.style.color = color;
+  }
+
+  // Badge verdict
+  var vb = document.querySelector('#p-res [class^="badge b"]');
+  if (vb) {
+    if      (pct >= 60) { vb.className = 'badge bo'; vb.textContent = '⚠ Similitude élevée'; }
+    else if (pct >= 40) { vb.className = 'badge bv'; vb.textContent = '⚡ Similitude modérée'; }
+    else                { vb.className = 'badge bg'; vb.textContent = '✓ Similitude faible'; }
+  }
+
+  // En-tête
+  var resHdr = document.querySelector('#p-res .pg-hdr p');
+  if (resHdr && r.dateAnalyse) {
+    var d = new Date(r.dateAnalyse);
+    var dateStr = isNaN(d) ? r.dateAnalyse : d.toLocaleDateString('fr-FR');
+    var nbFich  = (r.nomsFichiers || []).length;
+    resHdr.innerHTML = 'Analyse effectuée le <strong>' + dateStr + '</strong> · <span class="lang-b">' + (r.language || '') + '</span> · ' + nbFich + ' fichier(s)';
+  }
+
+  // Résumé méta
+  var mg = document.querySelector('#p-res .meta-grid');
+  if (mg && r.nomsFichiers) {
+    var rows = r.nomsFichiers.map(function(n, i) {
+      return '<div class="meta-i"><div class="meta-l">Fichier ' + (i + 1) + '</div><div class="meta-v" style="font-size:12px">' + escHtml(n) + '</div></div>';
+    });
+    rows.push('<div class="meta-i"><div class="meta-l">Langage</div><div class="meta-v"><span class="lang-b">' + escHtml(r.language || '') + '</span></div></div>');
+    rows.push('<div class="meta-i"><div class="meta-l">Score max</div><div class="meta-v"><strong>' + pct + '%</strong></div></div>');
+    if (r.dateAnalyse) {
+      var da = new Date(r.dateAnalyse);
+      rows.push('<div class="meta-i"><div class="meta-l">Date</div><div class="meta-v" style="font-size:12px">' + (isNaN(da) ? r.dateAnalyse : da.toLocaleDateString('fr-FR')) + '</div></div>');
+    }
+    mg.innerHTML = rows.join('');
+  }
+
+  // Lignes similaires
+  var tPrev = document.getElementById('t-prev');
+  if (tPrev && r.lignesSimilaires && r.lignesSimilaires.length) {
+    var lignesHTML = r.lignesSimilaires.map(function(l, i) {
+      return '<div class="hl"><span class="ln">' + (i + 1) + '</span><span class="lc">' + escHtml(l) + '</span></div>';
+    }).join('');
+    tPrev.innerHTML = '<div style="font-size:12.5px;color:var(--tx2);margin-bottom:12px"><strong style="color:var(--tx)">' + r.lignesSimilaires.length + ' lignes similaires</strong> détectées</div><div class="code-blk"><div class="code-hdr"><span>Lignes similaires — paire la plus proche</span><span class="badge bo" style="font-size:10px">' + pct + '%</span></div><div class="code-body">' + lignesHTML + '</div></div>';
+  }
+
+  // Comparaison côte à côte
+  // Les contenus ne sont plus envoyés dans la réponse JSON (trop volumineux).
+  // On affiche un message invitant à télécharger le PDF pour voir le détail.
+  var tCmp = document.getElementById('t-cmp');
+  if (tCmp) {
+    if (r.contenusFichiers && r.contenusFichiers.length >= 2) {
+      // Contenu disponible (ancien backend) — afficher normalement
+      var cols = r.contenusFichiers.map(function(fileContent, i) {
+        var lines = fileContent.split('\n').map(function(line, j) {
+          return '<div class="cl"><span class="ln">' + (j + 1) + '</span><span class="lc">' + escHtml(line) + '</span></div>';
+        }).join('');
+        var fname = (r.nomsFichiers && r.nomsFichiers[i]) ? escHtml(r.nomsFichiers[i]) : ('Fichier ' + (i + 1));
+        return '<div class="code-blk"><div class="code-hdr">' + fname + '</div><div class="code-body" style="max-height:400px;overflow-y:auto">' + lines + '</div></div>';
+      });
+      tCmp.innerHTML = '<div class="cmp-grid">' + cols.join('') + '</div>';
+    } else {
+      // Contenu non inclus dans la réponse — inviter à télécharger le PDF
+      tCmp.innerHTML = '<div class="alert al-i" style="margin:12px 0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg><span>La comparaison côte à côte est disponible dans le <strong>rapport PDF</strong>. Cliquez sur "Télécharger PDF" ci-dessus.</span></div>';
+    }
+  }
+}
+
+// ═══════════════════════════════════════════════════
+//  TÉLÉCHARGEMENT PDF → GET /api/analyses/{id}/rapport
+// ═══════════════════════════════════════════════════
+function telechargerPDF() {
+  if (!currentAnalyseId) { alert('Aucune analyse disponible. Lancez d\'abord une analyse.'); return; }
+  var url = API_BASE + '/api/analyses/' + currentAnalyseId + '/rapport';
+  var a = document.createElement('a');
+  a.href = url;
+  a.download = 'rapport-similarite-' + currentAnalyseId + '.pdf';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+}
+
+// ═══════════════════════════════════════════════════
+//  ONGLETS & MODAL
+// ═══════════════════════════════════════════════════
+function swTab(t, btn) {
+  document.getElementById('t-prev').style.display = t === 'prev' ? 'block' : 'none';
+  document.getElementById('t-cmp').style.display  = t === 'cmp'  ? 'block' : 'none';
+  document.querySelectorAll('.tab-bar .tab').forEach(function(b) { b.classList.remove('act'); });
+  btn.classList.add('act');
+}
+
+function openModal()   { document.getElementById('modal').classList.add('show'); }
+function closeM()      { document.getElementById('modal').classList.remove('show'); }
+function closeMOut(e)  { if (e.target === document.getElementById('modal')) closeM(); }
+
+// ── Particules Hero ──
+(function() {
+  var snippets = ['int[]','void','class','for(i)','if(){}','return','import','public','{}','</>','//...','01','10','==','!=','&&','||','fn()','let','const','[]','#inc','.py','.java','.c','sort()','map()','bool'];
+  var container = document.getElementById('hparticles');
+  if (!container) return;
+  function spawn() {
+    var el = document.createElement('div');
+    el.className = 'hp';
+    el.textContent = snippets[Math.floor(Math.random() * snippets.length)];
+    el.style.left = Math.random() * 100 + '%';
+    var dur = 10 + Math.random() * 14;
+    el.style.animationDuration = dur + 's';
+    el.style.animationDelay = Math.random() * 6 + 's';
+    el.style.fontSize = (9 + Math.random() * 5) + 'px';
+    el.style.opacity = 0;
+    container.appendChild(el);
+    setTimeout(function() { el.remove(); }, (dur + 6) * 1000);
+  }
+  for (var i = 0; i < 18; i++) spawn();
+  setInterval(spawn, 1800);
+})();
+</script>
+
+<!-- ══════════════════════════════
+     FOOTER
+══════════════════════════════ -->
+<footer style="background:var(--navy);border-top:1px solid rgba(255,255,255,0.07);color:rgba(255,255,255,0.55);font-size:13px;flex-shrink:0">
+
+  <!-- Top section -->
+  <div style="max-width:1200px;margin:0 auto;padding:48px 36px 32px;display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:40px">
+
+    <!-- Brand -->
+    <div>
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px">
+        <div style="width:40px;height:40px;flex-shrink:0;filter:drop-shadow(0 4px 10px rgba(108,99,255,0.6))">
+          <svg width="40" height="40" viewBox="0 0 120 120" fill="none">
+            <rect x="6" y="12" width="54" height="70" rx="8" fill="#1e1b4b"/>
+            <rect x="15" y="26" width="26" height="4" rx="2" fill="#7c6fff" opacity=".9"/>
+            <rect x="15" y="34" width="34" height="4" rx="2" fill="#7c6fff" opacity=".65"/>
+            <rect x="15" y="42" width="20" height="4" rx="2" fill="#7c6fff" opacity=".45"/>
+            <rect x="38" y="22" width="54" height="70" rx="8" fill="white"/>
+            <rect x="48" y="38" width="26" height="4" rx="2" fill="#c2bcff"/>
+            <rect x="48" y="46" width="32" height="4" rx="2" fill="#c2bcff" opacity=".7"/>
+            <circle cx="46" cy="68" r="22" fill="white"/>
+            <circle cx="46" cy="68" r="22" fill="none" stroke="#6C63FF" stroke-width="5.5"/>
+            <line x1="46" y1="54" x2="46" y2="82" stroke="#a89dff" stroke-width="2.5" stroke-dasharray="4 3"/>
+            <line x1="62" y1="84" x2="76" y2="98" stroke="#6C63FF" stroke-width="8" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div style="font-size:18px;font-weight:900;letter-spacing:-.3px"><span style="color:#fff">Similar</span><span style="color:var(--p400)">Code</span></div>
+      </div>
+      <p style="font-size:13px;line-height:1.8;color:rgba(255,255,255,0.4);max-width:260px;margin-bottom:20px">Plateforme académique de détection de similarité entre fichiers de code source. Développé pour les enseignants et les établissements universitaires.</p>
+    </div>
+
+    <!-- Plateforme -->
+    <div>
+      <div style="font-size:12px;font-weight:800;color:#fff;text-transform:uppercase;letter-spacing:.7px;margin-bottom:16px">Plateforme</div>
+      <div style="display:flex;flex-direction:column;gap:11px">
+        <a onclick="showP('home',null)" style="color:rgba(255,255,255,0.45);cursor:pointer;transition:color .18s;font-size:13px" onmouseover="this.style.color='var(--p300)'" onmouseout="this.style.color='rgba(255,255,255,0.45)'">Accueil</a>
+        <a onclick="showP('up',null)" style="color:rgba(255,255,255,0.45);cursor:pointer;transition:color .18s;font-size:13px" onmouseover="this.style.color='var(--p300)'" onmouseout="this.style.color='rgba(255,255,255,0.45)'">Importer des fichiers</a>
+        <a onclick="showP('load',null)" style="color:rgba(255,255,255,0.45);cursor:pointer;transition:color .18s;font-size:13px" onmouseover="this.style.color='var(--p300)'" onmouseout="this.style.color='rgba(255,255,255,0.45)'">Lancer une analyse</a>
+        <a onclick="showP('res',null)" style="color:rgba(255,255,255,0.45);cursor:pointer;transition:color .18s;font-size:13px" onmouseover="this.style.color='var(--p300)'" onmouseout="this.style.color='rgba(255,255,255,0.45)'">Voir les résultats</a>
+        <a onclick="showP('pdf',null)" style="color:rgba(255,255,255,0.45);cursor:pointer;transition:color .18s;font-size:13px" onmouseover="this.style.color='var(--p300)'" onmouseout="this.style.color='rgba(255,255,255,0.45)'">Télécharger le rapport</a>
+      </div>
+    </div>
+
+    <!-- Compte -->
+    <div>
+      <div style="font-size:12px;font-weight:800;color:#fff;text-transform:uppercase;letter-spacing:.7px;margin-bottom:16px">Compte</div>
+      <div style="display:flex;flex-direction:column;gap:11px">
+        <a onclick="showP('reg',null)" style="color:rgba(255,255,255,0.45);cursor:pointer;transition:color .18s;font-size:13px" onmouseover="this.style.color='var(--p300)'" onmouseout="this.style.color='rgba(255,255,255,0.45)'">Créer un compte</a>
+        <a onclick="showP('login',null)" style="color:rgba(255,255,255,0.45);cursor:pointer;transition:color .18s;font-size:13px" onmouseover="this.style.color='var(--p300)'" onmouseout="this.style.color='rgba(255,255,255,0.45)'">Se connecter</a>
+        <a style="color:rgba(255,255,255,0.45);cursor:pointer;transition:color .18s;font-size:13px" onmouseover="this.style.color='var(--p300)'" onmouseout="this.style.color='rgba(255,255,255,0.45)'">Mon espace</a>
+        <a style="color:rgba(255,255,255,0.45);cursor:pointer;transition:color .18s;font-size:13px" onmouseover="this.style.color='var(--p300)'" onmouseout="this.style.color='rgba(255,255,255,0.45)'">Mes analyses</a>
+      </div>
+    </div>
+
+    <!-- Langages -->
+    <div>
+      <div style="font-size:12px;font-weight:800;color:#fff;text-transform:uppercase;letter-spacing:.7px;margin-bottom:16px">Langages supportés</div>
+      <div style="display:flex;flex-direction:column;gap:9px">
+        <div style="display:flex;align-items:center;gap:9px">
+          <span style="font-family:var(--mono);font-size:11px;background:rgba(108,99,255,0.2);color:var(--p200);padding:2px 9px;border-radius:20px;font-weight:600">.java</span>
+          <span style="font-size:12.5px;color:rgba(255,255,255,0.4)">Java</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:9px">
+          <span style="font-family:var(--mono);font-size:11px;background:rgba(108,99,255,0.2);color:var(--p200);padding:2px 9px;border-radius:20px;font-weight:600">.py</span>
+          <span style="font-size:12.5px;color:rgba(255,255,255,0.4)">Python</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:9px">
+          <span style="font-family:var(--mono);font-size:11px;background:rgba(108,99,255,0.2);color:var(--p200);padding:2px 9px;border-radius:20px;font-weight:600">.c</span>
+          <span style="font-size:12.5px;color:rgba(255,255,255,0.4)">C</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:9px">
+          <span style="font-family:var(--mono);font-size:11px;background:rgba(108,99,255,0.2);color:var(--p200);padding:2px 9px;border-radius:20px;font-weight:600">.cpp</span>
+          <span style="font-size:12.5px;color:rgba(255,255,255,0.4)">C++</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:9px">
+          <span style="font-family:var(--mono);font-size:11px;background:rgba(108,99,255,0.2);color:var(--p200);padding:2px 9px;border-radius:20px;font-weight:600">.cc</span>
+          <span style="font-size:12.5px;color:rgba(255,255,255,0.4)">C++</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Divider -->
+  <div style="max-width:1200px;margin:0 auto;padding:0 36px">
+    <div style="height:1px;background:rgba(255,255,255,0.07)"></div>
+  </div>
+
+  <!-- Bottom bar -->
+  <div style="max-width:1200px;margin:0 auto;padding:20px 36px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
+    <div style="display:flex;align-items:center;gap:6px;font-size:12.5px;color:rgba(255,255,255,0.3)">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.3)" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M14.31 8l5.74 9.94M9.69 8h11.48M7.38 12l5.74-9.94M9.69 16L3.95 6.06M14.31 16H2.83m13.79-4l-5.74 9.94"/></svg>
+      &copy; 2026 <strong style="color:rgba(255,255,255,0.5);margin-left:4px">SimilarCode</strong>. Tous droits réservés. Projet académique.
+    </div>
+    <div style="display:flex;align-items:center;gap:20px">
+      <a style="font-size:12px;color:rgba(255,255,255,0.3);cursor:pointer;transition:color .18s" onmouseover="this.style.color='rgba(255,255,255,0.7)'" onmouseout="this.style.color='rgba(255,255,255,0.3)'">Politique de confidentialité</a>
+      <a style="font-size:12px;color:rgba(255,255,255,0.3);cursor:pointer;transition:color .18s" onmouseover="this.style.color='rgba(255,255,255,0.7)'" onmouseout="this.style.color='rgba(255,255,255,0.3)'">Conditions d'utilisation</a>
+      <a style="font-size:12px;color:rgba(255,255,255,0.3);cursor:pointer;transition:color .18s" onmouseover="this.style.color='rgba(255,255,255,0.7)'" onmouseout="this.style.color='rgba(255,255,255,0.3)'">Contact</a>
+    </div>
+    <div style="display:flex;align-items:center;gap:6px;font-size:12px;color:rgba(255,255,255,0.2)">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.25)" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+      Développé avec passion · v2.0
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>
